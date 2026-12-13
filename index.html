@@ -607,8 +607,9 @@
         <li><a href="#s4">IV. The Forge as Control Plane</a></li>
         <li><a href="#s5">V. Jujutsu Meets Copy-on-Write</a></li>
         <li><a href="#s6">VI. Emergent Possibilities</a></li>
-        <li><a href="#s7">VII. Engineering Sharp Edges</a></li>
-        <li><a href="#s8">VIII. From Archives to Fabrics</a></li>
+        <li><a href="#s7">VII. Supply-Chain Security</a></li>
+        <li><a href="#s8">VIII. Engineering Sharp Edges</a></li>
+        <li><a href="#s9">IX. From Archives to Fabrics</a></li>
       </ol>
     </aside>
 
@@ -622,7 +623,7 @@
           <span>&middot;</span>
           <span>December 2026</span>
           <span>&middot;</span>
-          <span>11 min read</span>
+          <span>14 min read</span>
         </div>
         <div class="meta-tags">
           <span class="tag">iroh</span>
@@ -895,7 +896,64 @@
       </section>
 
       <section id="s7">
-        <h2><span class="sec-num">Section VII</span>Engineering Reality: The Sharp Edges to Solve</h2>
+        <h2><span class="sec-num">Section VII</span>Supply-Chain Security: The Double-Edged Sword of BYO-Compute</h2>
+        <p>Moving execution off centralized cloud CI and onto Bring-Your-Own-Compute immediately raises a hard security question, especially after the 2025–2026 wave of GitHub Actions supply-chain attacks—including <code>tj-actions/changed-files</code> (CVE-2025-30066), which dumped runner memory and secrets into public workflow logs; the self-replicating <strong>Shai-Hulud</strong> npm/CI worm harvesting cloud and GitHub tokens; <strong>GhostAction</strong>; and recurring <code>pull_request_target</code> (“pwn request”) hijacks.</p>
+        <p>The honest answer is that <strong>naive BYO-compute makes CI supply-chain attacks strictly worse</strong>, while <strong>sandboxed CoW + Iroh BYO-compute fixes the exact architectural flaws that made those attacks work</strong>.</p>
+
+        <div class="callout amber">
+          <span class="callout-label">Why Naive Self-Hosted Runners Amplify Blast Radius</span>
+          <p>GitHub-hosted runners have one vital safety property: every job runs inside a disposable VM destroyed on exit. Traditional self-hosted runners persist across jobs and sit inside private LANs or VPCs. When a poisoned dependency or untrusted PR executes there, a single secret leak escalates into <strong>cross-job persistence</strong> (harvesting credentials from later production deploys), <strong>lateral movement</strong> into internal databases and NAS/SSH assets, and <strong>warm-cache poisoning</strong> if mutable build directories are shared between untrusted PRs and trusted releases.</p>
+        </div>
+
+        <p>Historically, teams accepted persistent self-hosted runners only because booting clean VMs and reinstalling dependencies on every job was painfully slow. Uniting <strong>Btrfs CoW snapshots</strong>, <strong>lightweight MicroVMs</strong>, and <strong>Iroh’s capability model</strong> breaks that trade-off and closes five vectors behind recent GitHub CI compromises:</p>
+        <ol>
+          <li><strong>Offline-by-default builds (neutralizing exfiltration and worms):</strong> GitHub-hosted runners ship with open outbound internet access, letting payloads like Shai-Hulud phone home to webhooks or public repos effortlessly. When dependencies and toolchains are pre-populated in a read-only warm Btrfs subvolume and fetched via BLAKE3-verified <code>iroh-blobs</code>, the test/build MicroVM needs <strong>zero default internet route</strong>—its only egress is an Iroh stream carrying verified blobs and Rex PTY output.</li>
+          <li><strong>Instant ephemerality with one-way cache flow:</strong> Each job boots a disposable MicroVM (e.g., Firecracker or Cloud Hypervisor) over a millisecond-fast writable CoW overlay cloned from a read-only base subvolume, then destroys the overlay on exit. Only verified <code>main</code> builds can ever refresh the read-only base; untrusted PRs can read from it via CoW but can never write back or persist across jobs.</li>
+          <li><strong>No ambient secrets in runner memory:</strong> Attacks like <code>tj-actions</code> thrived because GitHub places workflow secrets and a broad <code>GITHUB_TOKEN</code> inside the same VM memory space where untrusted build steps execute. In a capability-scoped Iroh mesh, the build sandbox receives <strong>no raw cloud or publish credentials</strong>; it produces content-addressed output blobs whose BLAKE3 hashes are verified and signed by a separate trusted peer (or a physical YubiKey/HSM on the owner’s host) completely outside the build’s memory space.</li>
+          <li><strong>Content-addressed pipelines instead of mutable tags:</strong> Both <code>tj-actions</code> and <code>reviewdog</code> exploited floating Git tags (<code>uses: org/action@v4</code>) fetched dynamically at runtime. Baking pinned Nix/OCI toolchains into warm CoW bases and addressing inputs by BLAKE3 hash removes mutable third-party action graphs from CI altogether.</li>
+          <li><strong>Host-side observability outside the guest kernel:</strong> On GitHub-hosted CI, runtime defenses must run inside the same VM as the attacker. On BYO-compute, you control the host kernel beneath the MicroVM—enabling tamper-resistant host eBPF monitoring (Tetragon/Falco), strict egress policy, and hardware-backed release signing.</li>
+        </ol>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>CI Execution Model</th>
+                <th>Ephemerality</th>
+                <th>Egress Control</th>
+                <th>Secret Exposure</th>
+                <th>Lateral Risk</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>GitHub-Hosted CI</strong></td>
+                <td><span class="badge badge-yes">High</span> Fresh VM per job</td>
+                <td><span class="badge badge-partial">Weak</span> Open internet default</td>
+                <td><span class="badge badge-no">High</span> In-VM env/memory + mutable tags</td>
+                <td><span class="badge badge-yes">Low</span> Isolated cloud VM</td>
+              </tr>
+              <tr>
+                <td><strong>Naive BYO-Compute</strong><br /><span style="color:var(--text-faint)">Persistent self-hosted runner</span></td>
+                <td><span class="badge badge-no">Poor</span> Reused host state</td>
+                <td><span class="badge badge-partial">Often weak</span></td>
+                <td><span class="badge badge-no">Critical</span> Cross-job harvesting</td>
+                <td><span class="badge badge-no">Critical</span> LAN / VPC access</td>
+              </tr>
+              <tr>
+                <td><strong>CoW + MicroVM + Iroh</strong><br /><span style="color:var(--text-faint)">Post-SSH Forge sandbox</span></td>
+                <td><span class="badge badge-yes">High</span> Throwaway CoW overlay</td>
+                <td><span class="badge badge-yes">Strict</span> Offline build + ALPN-only</td>
+                <td><span class="badge badge-yes">Low</span> Externalized proxy / HSM</td>
+                <td><span class="badge badge-yes">Low</span> Host-enforced MicroVM</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="s8">
+        <h2><span class="sec-num">Section VIII</span>Engineering Reality: The Sharp Edges to Solve</h2>
         <p>A credible architecture has to be as clear about its friction points as its upside. Building this platform requires deliberate engineering around four real constraints:</p>
         <ol>
           <li><strong><code>jj workspace</code> and Btrfs CoW integration:</strong> Out of the box, <code>jj workspace add</code> expects an empty target directory and will not automatically clone untracked build trees. The forge’s workspace daemon needs a thin orchestrator that creates the Btrfs subvolume snapshot (or reflink copy), reconciles <code>.jj</code> workspace linkage cleanly, and handles <code>jj workspace update-stale</code> automatically when sibling workspaces rewrite shared ancestors.</li>
@@ -910,8 +968,8 @@
         </div>
       </section>
 
-      <section id="s8">
-        <h2><span class="sec-num">Section VIII</span>Conclusion: From Static Archives to Live Execution Fabrics</h2>
+      <section id="s9">
+        <h2><span class="sec-num">Section IX</span>Conclusion: From Static Archives to Live Execution Fabrics</h2>
         <p>GitHub defined two decades of software collaboration by perfecting asynchronous workflows around static text patches moved over SSH and HTTPS. That abstraction matched an era when one developer edited one branch on one machine and handed a finished diff to another human to read.</p>
         <p>That era is ending. Software engineering is becoming multi-machine, heavily concurrent, and deeply agentic—yet our core platforms still treat running environments, terminal state, build artifacts, and version history as strangers living in separate silos. Unbundling SSH with <strong>Iroh</strong> and <strong>Rex</strong>, grounding workspaces in <strong>Btrfs copy-on-write</strong> and <strong>Jujutsu</strong>, and letting the <strong>code forge itself serve as the capability-based control plane</strong> removes those silos at the root.</p>
         <p>The result is not merely a faster Git host or a tidier replacement for <code>ssh + tmux + Tailscale</code>. It is a new primitive for collaborative engineering: a forge whose fundamental unit is no longer a dead diff, but a <strong>cryptographically verifiable, instantly forkable, live workspace</strong>.</p>

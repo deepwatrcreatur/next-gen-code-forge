@@ -83,7 +83,27 @@ Pairing **Btrfs copy-on-write snapshots / reflinks** with **Jujutsu (`jj`)** tra
 
 ---
 
-## VII. Engineering Reality: The Sharp Edges to Solve
+## VII. Supply-Chain Security: The Double-Edged Sword of BYO-Compute
+
+Recent 2025–2026 GitHub Actions supply-chain attacks—including `tj-actions/changed-files` (CVE-2025-30066, scraping runner memory/secrets into public logs), the self-replicating **Shai-Hulud** npm/CI worm, **GhostAction**, and `pull_request_target` ("pwn request") hijacks—highlight a sharp distinction between **naive** and **sandboxed** BYO-compute:
+
+- **Why naive BYO-compute is worse than GitHub CI:** GitHub-hosted runners are at least ephemeral VMs destroyed after each job. Persistent self-hosted runners inside your LAN or VPC turn a single poisoned dependency into **cross-job persistence**, **lateral movement** into internal databases/SSH keys, and **warm-cache poisoning** if mutable caches are shared between untrusted PRs and trusted releases.
+- **How CoW + MicroVM + Iroh BYO-compute beats GitHub CI:**
+  1. **Offline-by-default builds:** Pre-warmed read-only Btrfs subvolumes + BLAKE3-verified `iroh-blobs` mean test/build MicroVMs need zero outbound internet route—cutting off `Shai-Hulud`-style exfiltration and C2 at the network layer.
+  2. **Instant ephemerality with one-way cache flow:** Disposable MicroVMs boot in milliseconds over throwaway writable Btrfs CoW overlays cloned from a read-only base. Only verified `main` builds ever update the base; PR overlays are destroyed immediately on exit.
+  3. **No ambient secrets in runner memory:** Build sandboxes never receive raw cloud keys or broad `GITHUB_TOKEN`s (neutralizing `tj-actions`-style memory dumps). Separate trusted signing/publishing peers—or a hardware YubiKey/HSM on the host—verify BLAKE3 output hashes outside the build’s memory space.
+  4. **Immutable, content-addressed pipelines:** Pinned toolchains (Nix/OCI) baked into warm CoW images plus BLAKE3 blob hashes eliminate runtime fetching of mutable `@v4` third-party action tags.
+  5. **Host-side observability:** Host-kernel eBPF monitoring (Tetragon/Falco) and egress enforcement run beneath the MicroVM where a compromised build step cannot tamper with them.
+
+| CI Execution Model | Ephemerality | Egress Control | Secret Exposure | Lateral Risk |
+| :--- | :--- | :--- | :--- | :--- |
+| **GitHub-Hosted CI** | High (fresh VM per job) | Weak by default (open internet) | High (in-VM env/memory + mutable tags) | Low (isolated cloud VM) |
+| **Naive BYO-Compute** *(persistent runner)* | Poor (reused host state) | Often weak | Critical (cross-job theft) | Critical (LAN / VPC access) |
+| **CoW + MicroVM + Iroh** *(Post-SSH Forge)* | High (throwaway CoW overlay) | Strict (offline build + ALPN-only) | Low (externalized proxy / HSM) | Low (host-enforced MicroVM) |
+
+---
+
+## VIII. Engineering Reality: The Sharp Edges to Solve
 
 1. **`jj workspace` + Btrfs CoW ergonomics:** Requires a thin workspace orchestrator to snapshot subvolumes (or reflink-copy), link `.jj` workspace metadata, and automate `jj workspace update-stale`.
 2. **Token lifetimes vs. offline autonomy:** Pair short-lived auto-renewed capability tokens with a signed revocation list replicated via `iroh-docs`.
@@ -92,6 +112,6 @@ Pairing **Btrfs copy-on-write snapshots / reflinks** with **Jujutsu (`jj`)** tra
 
 ---
 
-## VIII. Conclusion: From Static Archives to Live Execution Fabrics
+## IX. Conclusion: From Static Archives to Live Execution Fabrics
 
 GitHub perfected asynchronous collaboration around static text patches over SSH and HTTP. Software engineering is now multi-machine, concurrent, and heavily agentic. Unbundling SSH with **Iroh** and **Rex**, grounding workspaces in **Btrfs copy-on-write** and **Jujutsu**, and letting the **code forge serve as the capability-based control plane** produces a new primitive: a forge whose fundamental unit is no longer a dead diff, but a **cryptographically verifiable, instantly forkable, live workspace**.
