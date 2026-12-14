@@ -108,7 +108,7 @@ In October 2026, Anthropic illustrated where Git breaks under agent concurrency:
 Does Iroh solve Scion’s problem? **Partially—and paired with `jj`’s pluggable backend and Btrfs CoW, it outlines an open-source "Scion for everyone else":**
 
 - **What Iroh solves:** BLAKE3 `iroh-blobs` replaces chatty Git packfile negotiations with decentralized regional/peer object caching—fetching only missing tree and file hashes from nearby peers.
-- **What Btrfs CoW solves:** Millisecond `btrfs subvolume snapshot` (or `cp --reflink=always`) clones warm trees *including* `target/`, `node_modules/`, and `.venv/` with near-zero extra disk blocks.
+- **What Btrfs CoW solves:** Millisecond `btrfs subvolume snapshot` (or `cp --reflink=always`) clones warm trees *including* `target/`, `node_modules/`, and `.venv/` with near-zero extra disk blocks. Local macOS tools like `clove.fast` (using APFS `clonefile(2)`) already prove developer demand for 1-second warm worktrees, though local laptop clones alone lack MicroVM isolation, `jj` semantics, and multi-machine federation.
 - **What Jujutsu (`jj`) solves:** Automatic working-copy snapshots, immutable **Change IDs**, an undoable operation log, **first-class conflict objects**, and a **pluggable storage backend** (proven at Google atop Piper) capable of speaking to an `iroh-blobs` store instead of requiring full local Git clones.
 - **What Iroh alone does *not* solve:** Extreme 30,000-merges/day monorepos still require **virtualized/on-demand checkouts** (FUSE/EdenFS-style materialization) and **server-side speculative merge queues** on the forge.
 
@@ -145,7 +145,24 @@ Recent 2025–2026 GitHub Actions supply-chain attacks—including `tj-actions/c
 
 ---
 
-## VIII. Engineering Reality: The Sharp Edges to Solve
+## VIII. The Missing Identity Primitive & The Market Opportunity
+
+Every major identity and access vendor today—**Google/Okta**, **Tailscale**, and **Infisical**—only provides **two boxes**, and autonomous coding agents break both:
+
+1. **Box 1: Humans (Google Workspace, Okta, GitHub SSO)** — answers *"Who is this person?"* Giving an agent Alice’s personal token hands disposable software all of Alice’s privileges and blurs human actions with 500 agents spawned before lunch.
+2. **Box 2: Static Machines & Services (Tailscale nodes, Infisical Machine Identities, SSH certs, AWS IAM)** — answers *"Which host or service is calling?"* It erases the accountable human and the specific task, and breaks if you try to register a machine identity per ephemeral agent fork.
+
+**The missing third primitive is human-rooted, task-scoped delegation:** `Accountable Human (Alice) -> Specific Work Object (PR #412) -> Bounded Constraints (20m TTL, branch-only) -> Disposable Software (Agent fork #37 of 1,000)`. Google/Okta doesn't know PR #412; Tailscale only knows the host; Infisical only knows the secret being requested.
+
+**Only the code host** sits at the exact junction of the **human org chart**, the **live work graph**, and the **execution fabric**. Owning this delegation chain unlocks three concrete market opportunities:
+
+1. **The CISO & SOX Enterprise Wedge:** Unblocks enterprise AI coding adoption by turning every agent commit, sandbox run, and external secret request into a cryptographically verifiable, instantly revocable delegation from an accountable human.
+2. **Consolidating a Five-Tool Stack (With BYO-Compute Economics):** Replaces GitHub + cloud CI/devboxes + Tailscale/Teleport + agent multiplexers + CI runtime security add-ons with one fabric—while letting orgs run agent swarms safely on their own hardware.
+3. **Becoming the Universal Trust Broker for Software Agents:** Just as GitHub Actions OIDC became how CI proves repo identity to AWS, a forge’s human-delegated capability tokens become the standard credential trusted by Infisical, cloud IAM, databases, and ticketing systems—making the code host the indispensable bridge between human IdPs (Okta/Google) and enterprise infrastructure.
+
+---
+
+## IX. Engineering Reality: The Sharp Edges to Solve
 
 1. **`jj workspace` + Btrfs CoW ergonomics:** Requires a thin workspace orchestrator to snapshot subvolumes (or reflink-copy), link `.jj` workspace metadata, and automate `jj workspace update-stale`.
 2. **Token lifetimes vs. offline autonomy:** Pair short-lived auto-renewed capability tokens with a signed revocation list replicated via `iroh-docs`.
@@ -154,6 +171,6 @@ Recent 2025–2026 GitHub Actions supply-chain attacks—including `tj-actions/c
 
 ---
 
-## IX. Conclusion: From Static Archives to Live Execution Fabrics
+## X. Conclusion: From Static Archives to Live Execution Fabrics
 
 GitHub perfected asynchronous collaboration around static text patches over SSH and HTTP. Software engineering is now multi-machine, concurrent, and heavily agentic. Unbundling SSH with **Iroh** and **Rex**, grounding workspaces in **Btrfs copy-on-write** and **Jujutsu**, and letting the **code forge serve as the capability-based control plane** produces a new primitive: a forge whose fundamental unit is no longer a dead diff, but a **cryptographically verifiable, instantly forkable, live workspace**.
