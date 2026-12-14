@@ -143,6 +143,12 @@ Recent 2025–2026 GitHub Actions supply-chain attacks—including `tj-actions/c
 | **Naive BYO-Compute** *(persistent runner)* | Poor (reused host state) | Often weak | Critical (cross-job theft) | Critical (LAN / VPC access) |
 | **CoW + MicroVM + Iroh** *(Post-SSH Forge)* | High (throwaway CoW overlay) | Strict (offline build + ALPN-only) | Low (externalized proxy / HSM) | Low (host-enforced MicroVM) |
 
+### Breaking the Open-Source Worm Loop—and Its Honest Limits
+
+Pairing human-rooted delegated identity with isolated CoW MicroVMs neuters the self-replicating mechanics of npm worms like **Shai-Hulud**: workspaces never hold ambient `~/.npmrc` publish tokens or global PATs, and publishing requires *both* an offline reproducible **BLAKE3 artifact hash** and an explicit hardware-attested human (or **M-of-N quorum**) signature—closing the runner-hijack gap even in current npm OIDC Trusted Publishing.
+
+Its honest limits remain clear: delegated identity cannot stop an intentionally malicious or long-con insider (`xz-utils` / bought-maintainer attacks, mitigated only by M-of-N quorums and audit trails); it does not neutralize malicious runtime payloads already inside a registry (which still need `--ignore-scripts`, lockfile hash pinning, and runtime sandboxing); and full ecosystem protection requires registries to retire legacy static publish tokens in favor of artifact-pinned, human-delegated attestations.
+
 ---
 
 ## VIII. The Missing Identity Primitive & The Market Opportunity

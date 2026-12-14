@@ -1235,6 +1235,10 @@
             </tbody>
           </table>
         </div>
+
+        <h3>Breaking the Open-Source Worm Loop—and Its Honest Limits</h3>
+        <p>Combining human-rooted delegated identity with isolated CoW MicroVMs directly disrupts the self-replicating engine behind npm supply-chain worms like <strong>Shai-Hulud</strong>. Those worms spread because maintainer laptops and CI runners store ambient, reusable publish tokens (<code>~/.npmrc</code>, global PATs) alongside untrusted <code>postinstall</code> scripts, letting one poisoned dependency silently republish dozens of unrelated packages. When workspaces hold only short-lived, task-scoped delegations—and publishing requires <em>both</em> an offline reproducible <strong>BLAKE3 artifact hash</strong> and an explicit hardware-attested human (or <strong>M-of-N maintainer quorum</strong>) signature—it also closes a real gap in today’s npm OIDC “Trusted Publishing,” which still trusts the CI runner itself and can be subverted if a workflow is hijacked mid-run.</p>
+        <p>At the same time, architectural honesty requires noting what delegated identity <strong>does not</strong> cure on its own: it cannot stop a legitimately authorized or long-con insider from intentionally signing malicious code (the <code>xz-utils</code> or bought-maintainer problem, where M-of-N quorums and non-repudiable audit logs are the realistic defense); it does not stop a malicious runtime payload that already made it into a package registry from attacking end-user applications (which still requires disabling lifecycle scripts, hash-pinned lockfiles, and runtime sandboxing); and its full open-source impact depends on registries like npm, PyPI, and crates.io retiring legacy static publish tokens in favor of artifact-hash-pinned, human-delegated attestations.</p>
       </section>
 
       <section id="s8">
