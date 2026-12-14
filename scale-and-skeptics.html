@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agent-Scale VCS, Anthropic’s Scion &amp; Pragmatic Skeptics — The Post-SSH Forge</title>
+  <meta name="description" content="Deep Dive 03: Answering the SSH state-sync skeptic, comparing Iroh + Jujutsu + Btrfs CoW with Anthropic’s Scion, and evaluating local macOS APFS CoW tools like clove.fast." />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="progress-bar" id="progressBar" aria-hidden="true"></div>
+
+  <nav class="topbar" aria-label="Primary">
+    <div class="topbar-inner">
+      <a class="brand" href="./index.html">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>The Post-SSH Forge</span>
+      </a>
+      <div class="nav-links">
+        <a class="topbar-link" href="./index.html">Overview</a>
+        <a class="topbar-link" href="./identity-and-social-graph.html">Identity &amp; Social Graph</a>
+        <a class="topbar-link" href="./supply-chain-and-ci.html">Supply-Chain &amp; CI</a>
+        <a class="topbar-link current" href="./scale-and-skeptics.html">Scale &amp; Skeptics</a>
+      </div>
+      <div class="topbar-actions">
+        <a class="topbar-link" href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">GitHub</a>
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle color theme">Theme</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="page-grid" id="top">
+    <aside class="toc" aria-label="Table of contents">
+      <p class="toc-title">On This Page</p>
+      <ol>
+        <li><a href="#ssh-skeptic">1. The SSH State-Sync Skeptic</a></li>
+        <li><a href="#scion">2. Anthropic’s Scion &amp; Agent Scale</a></li>
+        <li><a href="#clove">3. Local CoW &amp; clove.fast (macOS)</a></li>
+      </ol>
+      <hr class="toc-divider" />
+      <p class="toc-title">Other Pages</p>
+      <ul class="toc-companion">
+        <li><a href="./index.html">&larr; Main Overview Essay</a></li>
+        <li><a href="./identity-and-social-graph.html">Identity &amp; Social Graph &rarr;</a></li>
+        <li><a href="./supply-chain-and-ci.html">Supply-Chain Security &amp; npm &rarr;</a></li>
+      </ul>
+    </aside>
+
+    <article>
+      <header>
+        <p class="breadcrumb"><a href="./index.html">The Post-SSH Forge</a> / Deep Dive 03</p>
+        <p class="kicker">Deep Dive 03 &middot; Transport Pragmatism &amp; Hyperscale VCS</p>
+        <h1>Agent-Scale VCS, Anthropic’s Scion &amp; Pragmatic Skeptics</h1>
+        <p class="subtitle">Answering the senior engineer who thinks SSH is fine for state sync, mapping what Iroh + Jujutsu + Btrfs CoW solves compared to Anthropic’s Scion, and placing macOS APFS worktree tools like <code>clove.fast</code> in the stack.</p>
+        <div class="meta">
+          <span>By Anwer Khan</span>
+          <span>&middot;</span>
+          <span>December 2026</span>
+          <span>&middot;</span>
+          <span>6 min read</span>
+        </div>
+        <div class="meta-tags">
+          <span class="tag">ssh</span>
+          <span class="tag">scion</span>
+          <span class="tag">jujutsu</span>
+          <span class="tag">iroh-blobs</span>
+          <span class="tag">clove.fast</span>
+          <span class="tag">apfs</span>
+        </div>
+      </header>
+
+      <section id="ssh-skeptic">
+        <h2><span class="sec-num">Part 1</span>Answering the Pragmatic Skeptic: “What if SSH Only Syncs State?”</h2>
+        <p>A sharp senior engineer will rightly push back on replacing SSH: <em>“Sure, streaming raw TUI frames over <code>tmux</code>-inside-SSH is clunky—fix the state-sync protocol, and keep SSH as the boring, battle-tested transport underneath. Why complicate things with Iroh?”</em></p>
+        <p>The best response starts by conceding where they are right: <strong>for a single developer or small team talking to a few static, already-reachable boxes, running state sync over <code>ssh://</code> works fine.</strong> A next-generation code host should offer SSH as an optional day-one transport so skeptics immediately gain warm CoW sandboxes, <code>jj</code>, and forkable agents without changing their network habits.</p>
+        <p>Where SSH still breaks down—<strong>purely as a state-sync transport, with zero TUI streaming involved</strong>—is everything that happens once you leave the static single-box regime:</p>
+        <ul>
+          <li><strong>NAT traversal for BYO-compute:</strong> SSH assumes a reachable port 22. Reaching a home workstation, office Mac mini, or ephemeral cloud spot GPU forces reverse tunnels (<code>autossh</code>), bastions, or a separate VPN. Iroh provides UDP hole-punching and stateless relay fallback out of the box with zero open ports.</li>
+          <li><strong>Mixed-workload head-of-line blocking &amp; roaming:</strong> Even pure state sync multiplexes tiny latency-sensitive RPCs (agent status, locks, <code>jj</code> op-log entries) alongside hundreds of megabytes of build caches. Over an SSH TCP connection, one lost packet stalls every small RPC behind a large transfer, and switching Wi-Fi networks tears down the socket. Iroh’s ALPN-multiplexed QUIC streams are congestion-independent and survive IP migration natively.</li>
+          <li><strong>Multi-peer content-addressed sync:</strong> SSH is strictly a 1-to-1 pipe. Iroh natively transfers resumable, BLAKE3-verified chunks peer-to-peer (<code>iroh-blobs</code>) from whichever peer is closest—LAN teammate, home server, or edge node—while discovering ephemeral runners via <code>iroh-gossip</code>.</li>
+          <li><strong>Object-scoped authorization vs. Unix accounts:</strong> Sharing a single PR’s live workspace across orgs or spinning up 1,000 ephemeral agents under human-delegated authority does not map onto <code>authorized_keys</code> and Unix users.</li>
+        </ul>
+
+        <div class="callout teal">
+          <span class="callout-label">Progressive Adoption Pitch</span>
+          <p>Iroh isn’t there because SSH can’t move bytes between two boxes you already control. It’s there for zero-config BYO-compute behind NAT, cross-org PR workspace sharing without Unix accounts, P2P build caches that never stall small RPCs, and ephemeral agent fleets without maintaining <code>sshd</code> or a separate VPN.</p>
+        </div>
+      </section>
+
+      <section id="scion">
+        <h2><span class="sec-num">Part 2</span>Beyond Git at Agent Scale: Anthropic’s Scion vs. Iroh + Jujutsu</h2>
+        <p>In October 2026, Anthropic offered a concrete preview of where Git collapses under autonomous agent concurrency. As parallel Claude loops pushed daily monorepo merges from 2,500 to over <strong>30,000 per day</strong>—with a ~100 GB history, a 25+ GB working tree, and roughly <strong>25 million CI checkouts per day</strong>—Git’s offline, full-clone, packfile-negotiation model broke down. Anthropic replaced Git internally with <strong>Scion</strong> (paired with <em>Antique</em> for high-volume AI review): an always-online, server-centered VCS inspired by Google’s Piper and Meta’s Sapling, built around regional object caches, on-demand virtualized checkouts, and server-side merges.</p>
+        <p><strong>Does Iroh solve the problem that forced Anthropic to build Scion?</strong> Partially—and combined with <code>jj</code>’s pluggable storage backend and Btrfs CoW, it sketches an open-source “Scion for everyone else”:</p>
+        <ul>
+          <li><strong>What Iroh solves (regional &amp; peer object caching):</strong> Git’s chatty packfile negotiations collapse when millions of runners fetch overlapping slices of a huge repo. Content-addressed BLAKE3 <code>iroh-blobs</code> acts like decentralized regional object caching—peers pull only missing tree and blob hashes from nearby LAN hosts, warm cache nodes, or edge relays.</li>
+          <li><strong>What Btrfs CoW solves (the 25M-checkouts tax):</strong> Maintaining a read-only warm baseline subvolume turns every new agent sandbox or CI checkout into a millisecond <code>btrfs subvolume snapshot</code> (or <code>cp --reflink=always</code>) with dependencies and build artifacts already materialized.</li>
+          <li><strong>What Jujutsu (<code>jj</code>) solves (agent-proof history &amp; pluggable storage):</strong> Beyond automatic snapshots, immutable Change IDs, an undoable operation log, and first-class conflict commits, <code>jj</code> was built from day one with a <strong>pluggable storage backend</strong> (used at Google atop Piper). A forge can keep Git compatibility for ordinary repositories while swapping in an <code>iroh-blobs</code>-backed content-addressed store for massive monorepos.</li>
+          <li><strong>What Iroh alone does <em>not</em> solve:</strong> Iroh is a networking and blob-sync layer, not a virtual filesystem or merge scheduler. Reaching Anthropic’s 30,000-merges/day extreme still requires <strong>on-demand virtualized checkouts</strong> (FUSE/EdenFS-style materialization atop <code>jj</code> + <code>iroh-blobs</code>) and <strong>server-side speculative merge queues</strong> on the forge.</li>
+        </ul>
+      </section>
+
+      <section id="clove">
+        <h2><span class="sec-num">Part 3</span>Local CoW Worktree Tools &amp; macOS APFS (<code>clove.fast</code>)</h2>
+        <p>A common misconception is that macOS lacks copy-on-write and therefore needs workarounds for local agent worktrees. In fact, <strong>macOS APFS provides real copy-on-write via the <code>clonefile(2)</code> syscall</strong> (exposed in the shell as <code>cp -c</code>). Products like <strong><code>clove.fast</code></strong>—alongside lightweight open-source utilities such as <code>lukeed/lane</code> and <code>git-cow-worktree</code>—use APFS <code>clonefile</code> (and Linux reflinks) to clone a local “warm golden image” of a repo, including <code>node_modules</code> and local build caches, in roughly one second instead of a minute.</p>
+        <p>The emergence of <code>clove.fast</code> validates the warm-CoW pillar of this architecture—while illustrating how small a slice local-only worktree managers solve:</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Layer</th>
+                <th><code>clove.fast</code> (Local APFS / Reflink)</th>
+                <th>Post-SSH Forge</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1. Fast warm CoW worktrees</strong></td>
+                <td><span class="badge badge-yes">Yes</span> ~1s clones + TUI cleanup</td>
+                <td><span class="badge badge-yes">Yes</span> Btrfs on Linux; APFS on macOS peers</td>
+              </tr>
+              <tr>
+                <td><strong>2. Agent-proof VCS (<code>jj</code>)</strong></td>
+                <td><span class="badge badge-no">No</span> Wraps raw Git worktrees</td>
+                <td><span class="badge badge-yes">Yes</span> Change IDs, op-log, conflict commits</td>
+              </tr>
+              <tr>
+                <td><strong>3. Supply-chain &amp; MicroVM isolation</strong></td>
+                <td><span class="badge badge-no">No</span> Runs as your Mac user with open internet &amp; keychain</td>
+                <td><span class="badge badge-yes">Yes</span> Offline Linux MicroVMs + externalized secrets</td>
+              </tr>
+              <tr>
+                <td><strong>4. Multi-device durable terminals</strong></td>
+                <td><span class="badge badge-no">No</span> Local machine only</td>
+                <td><span class="badge badge-yes">Yes</span> Rex server-owned PTYs (Mac &harr; iPhone)</td>
+              </tr>
+              <tr>
+                <td><strong>5. BYO-compute &amp; P2P blob sync</strong></td>
+                <td><span class="badge badge-no">No</span> Single laptop</td>
+                <td><span class="badge badge-yes">Yes</span> Iroh QUIC across home boxes &amp; cloud GPUs</td>
+              </tr>
+              <tr>
+                <td><strong>6. Human-delegated governance</strong></td>
+                <td><span class="badge badge-no">No</span></td>
+                <td><span class="badge badge-yes">Yes</span> SOX delegation chains &amp; authority graph</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>What macOS lacks compared to Linux + Btrfs isn’t CoW cloning—it’s <strong>cheap kernel-level sandboxing</strong> (mountable CoW subvolumes + Firecracker MicroVMs + host eBPF egress blocking). In a Post-SSH Forge, a MacBook fits cleanly as a <strong>local editing peer</strong> using APFS <code>clonefile</code> + <code>jj</code> locally while dispatching untrusted builds and parallel agent swarms over Iroh + Rex to Linux Btrfs + MicroVM BYO-compute peers.</p>
+      </section>
+
+      <nav class="page-nav" aria-label="Page navigation">
+        <a href="./supply-chain-and-ci.html">
+          <span class="page-nav-dir">&larr; Previous: Deep Dive 02</span>
+          <span class="page-nav-title">Supply-Chain Security, BYO-Compute &amp; npm</span>
+        </a>
+        <a class="next" href="./index.html">
+          <span class="page-nav-dir">Back to Start &rarr;</span>
+          <span class="page-nav-title">The Post-SSH Forge (Core Overview)</span>
+        </a>
+      </nav>
+
+      <footer>
+        <span>Published via GitHub Pages &middot; Anwer Khan</span>
+        <span><a href="./index.html">Overview</a> &middot; <a href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">GitHub</a></span>
+      </footer>
+    </article>
+  </div>
+
+  <script src="./site.js"></script>
+</body>
+</html>

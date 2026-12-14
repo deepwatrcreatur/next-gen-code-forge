@@ -5,748 +5,25 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>The Post-SSH Forge: Unifying Code Hosting, Copy-on-Write Sandboxes, and Peer-to-Peer Agent Sessions</title>
   <meta name="description" content="An architectural essay on combining Iroh QUIC networking, Rex persistent terminals, Jujutsu version control, and Btrfs copy-on-write workspaces into a next-generation code hosting platform." />
-  <style>
-    :root {
-      --bg: #fcfbf9;
-      --surface: #f4f1eb;
-      --surface-elevated: #ffffff;
-      --border: #e4dfd5;
-      --border-strong: #cfc7b8;
-      --text: #1c1b18;
-      --text-muted: #5a564e;
-      --text-faint: #847e73;
-      --accent: #1d4ed8;
-      --accent-soft: rgba(29, 78, 216, 0.08);
-      --accent-2: #0f766e;
-      --accent-2-soft: rgba(15, 118, 110, 0.09);
-      --accent-3: #b45309;
-      --accent-3-soft: rgba(180, 83, 9, 0.09);
-      --code-bg: #efece4;
-      --shadow: 0 1px 2px rgba(28, 27, 24, 0.05), 0 8px 24px rgba(28, 27, 24, 0.04);
-      --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, Cambria, "Times New Roman", serif;
-      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
-    }
-
-    @media (prefers-color-scheme: dark) {
-      :root:not([data-theme="light"]) {
-        --bg: #111214;
-        --surface: #181a1e;
-        --surface-elevated: #1d2025;
-        --border: #2a2e36;
-        --border-strong: #3c424e;
-        --text: #eceae4;
-        --text-muted: #a6a39a;
-        --text-faint: #75736c;
-        --accent: #60a5fa;
-        --accent-soft: rgba(96, 165, 250, 0.12);
-        --accent-2: #2dd4bf;
-        --accent-2-soft: rgba(45, 212, 191, 0.12);
-        --accent-3: #fbbf24;
-        --accent-3-soft: rgba(251, 191, 36, 0.12);
-        --code-bg: #202329;
-        --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 30px rgba(0, 0, 0, 0.25);
-      }
-    }
-
-    :root[data-theme="dark"] {
-      --bg: #111214;
-      --surface: #181a1e;
-      --surface-elevated: #1d2025;
-      --border: #2a2e36;
-      --border-strong: #3c424e;
-      --text: #eceae4;
-      --text-muted: #a6a39a;
-      --text-faint: #75736c;
-      --accent: #60a5fa;
-      --accent-soft: rgba(96, 165, 250, 0.12);
-      --accent-2: #2dd4bf;
-      --accent-2-soft: rgba(45, 212, 191, 0.12);
-      --accent-3: #fbbf24;
-      --accent-3-soft: rgba(251, 191, 36, 0.12);
-      --code-bg: #202329;
-      --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 30px rgba(0, 0, 0, 0.25);
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    html {
-      scroll-behavior: smooth;
-      font-size: 17px;
-    }
-
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      font-family: var(--font-serif);
-      line-height: 1.72;
-      -webkit-font-smoothing: antialiased;
-      text-rendering: optimizeLegibility;
-    }
-
-    /* Reading progress bar */
-    .progress-bar {
-      position: fixed;
-      top: 0;
-      left: 0;
-      height: 3px;
-      width: 0%;
-      background: linear-gradient(90deg, var(--accent), var(--accent-2));
-      z-index: 100;
-      transition: width 60ms linear;
-    }
-
-    /* Top nav */
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 50;
-      background: color-mix(in srgb, var(--bg) 88%, transparent);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      border-bottom: 1px solid var(--border);
-    }
-
-    .topbar-inner {
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 0.75rem 1.5rem;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      font-family: var(--font-sans);
-      font-size: 0.82rem;
-    }
-
-    .brand {
-      color: var(--text-muted);
-      text-decoration: none;
-      font-weight: 600;
-      letter-spacing: 0.02em;
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-
-    .brand-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--accent);
-      display: inline-block;
-    }
-
-    .topbar-actions {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-    }
-
-    .topbar-link {
-      color: var(--text-muted);
-      text-decoration: none;
-      padding: 0.3rem 0.6rem;
-      border-radius: 6px;
-      transition: color 0.15s, background 0.15s;
-    }
-
-    .topbar-link:hover {
-      color: var(--text);
-      background: var(--surface);
-    }
-
-    .theme-toggle {
-      font-family: var(--font-sans);
-      font-size: 0.8rem;
-      color: var(--text-muted);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 0.3rem 0.65rem;
-      cursor: pointer;
-      transition: border-color 0.15s, color 0.15s;
-    }
-
-    .theme-toggle:hover {
-      border-color: var(--border-strong);
-      color: var(--text);
-    }
-
-    /* Layout */
-    .page-grid {
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 3.25rem 1.5rem 6rem;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 3rem;
-    }
-
-    @media (min-width: 1024px) {
-      .page-grid {
-        grid-template-columns: 220px minmax(0, 700px);
-        justify-content: center;
-        gap: 3.5rem;
-      }
-    }
-
-    /* Sidebar Table of Contents */
-    .toc {
-      display: none;
-    }
-
-    @media (min-width: 1024px) {
-      .toc {
-        display: block;
-        position: sticky;
-        top: 5.5rem;
-        align-self: start;
-        font-family: var(--font-sans);
-        font-size: 0.78rem;
-        line-height: 1.45;
-      }
-    }
-
-    .toc-title {
-      font-size: 0.7rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--text-faint);
-      margin: 0 0 0.75rem;
-    }
-
-    .toc ol {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      border-left: 1px solid var(--border);
-    }
-
-    .toc li {
-      margin: 0;
-    }
-
-    .toc a {
-      display: block;
-      padding: 0.35rem 0 0.35rem 0.9rem;
-      color: var(--text-muted);
-      text-decoration: none;
-      border-left: 2px solid transparent;
-      margin-left: -1px;
-      transition: color 0.15s, border-color 0.15s;
-    }
-
-    .toc a:hover,
-    .toc a.active {
-      color: var(--text);
-      border-left-color: var(--accent);
-    }
-
-    /* Header / Hero */
-    article header {
-      margin-bottom: 2.75rem;
-      padding-bottom: 2rem;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .kicker {
-      font-family: var(--font-sans);
-      font-size: 0.75rem;
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: var(--accent);
-      margin: 0 0 0.85rem;
-    }
-
-    h1 {
-      font-family: var(--font-serif);
-      font-size: clamp(2rem, 4.2vw, 2.85rem);
-      line-height: 1.16;
-      letter-spacing: -0.02em;
-      margin: 0 0 1.15rem;
-      font-weight: 700;
-    }
-
-    .subtitle {
-      font-size: 1.18rem;
-      line-height: 1.55;
-      color: var(--text-muted);
-      margin: 0 0 1.5rem;
-    }
-
-    .meta {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.5rem 1.25rem;
-      font-family: var(--font-sans);
-      font-size: 0.82rem;
-      color: var(--text-faint);
-    }
-
-    .meta-tags {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.4rem;
-      margin-top: 1rem;
-    }
-
-    .tag {
-      font-family: var(--font-mono);
-      font-size: 0.72rem;
-      padding: 0.18rem 0.55rem;
-      border-radius: 999px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--text-muted);
-    }
-
-    /* Headings & Prose */
-    h2 {
-      font-family: var(--font-serif);
-      font-size: 1.6rem;
-      line-height: 1.28;
-      letter-spacing: -0.015em;
-      margin: 3.1rem 0 1rem;
-      padding-top: 0.5rem;
-      scroll-margin-top: 4.5rem;
-    }
-
-    .sec-num {
-      font-family: var(--font-sans);
-      font-size: 0.78rem;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      color: var(--accent);
-      display: block;
-      margin-bottom: 0.25rem;
-      text-transform: uppercase;
-    }
-
-    h3 {
-      font-family: var(--font-sans);
-      font-size: 1.05rem;
-      font-weight: 700;
-      line-height: 1.35;
-      margin: 2rem 0 0.55rem;
-      color: var(--text);
-    }
-
-    p {
-      margin: 0 0 1.25rem;
-    }
-
-    strong {
-      font-weight: 700;
-      color: var(--text);
-    }
-
-    a {
-      color: var(--accent);
-      text-decoration-thickness: 1px;
-      text-underline-offset: 2px;
-    }
-
-    code {
-      font-family: var(--font-mono);
-      font-size: 0.84em;
-      background: var(--code-bg);
-      padding: 0.12em 0.38em;
-      border-radius: 4px;
-    }
-
-    ul, ol {
-      margin: 0 0 1.35rem;
-      padding-left: 1.4rem;
-    }
-
-    li {
-      margin-bottom: 0.5rem;
-    }
-
-    li > strong {
-      font-family: var(--font-sans);
-      font-size: 0.94em;
-    }
-
-    /* Callouts & Pull Quotes */
-    .callout {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-left: 3px solid var(--accent);
-      border-radius: 0 10px 10px 0;
-      padding: 1.15rem 1.35rem;
-      margin: 1.85rem 0;
-      font-family: var(--font-sans);
-      font-size: 0.92rem;
-      line-height: 1.62;
-    }
-
-    .callout.teal {
-      border-left-color: var(--accent-2);
-    }
-
-    .callout.amber {
-      border-left-color: var(--accent-3);
-    }
-
-    .callout-label {
-      font-size: 0.72rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--accent);
-      margin-bottom: 0.4rem;
-      display: block;
-    }
-
-    .callout.teal .callout-label {
-      color: var(--accent-2);
-    }
-
-    .callout.amber .callout-label {
-      color: var(--accent-3);
-    }
-
-    .callout p:last-child {
-      margin-bottom: 0;
-    }
-
-    blockquote {
-      margin: 2rem 0;
-      padding: 0.25rem 0 0.25rem 1.35rem;
-      border-left: 2px solid var(--border-strong);
-      color: var(--text-muted);
-      font-style: italic;
-      font-size: 1.06rem;
-    }
-
-    /* Tables */
-    .table-wrap {
-      overflow-x: auto;
-      margin: 1.85rem 0;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      background: var(--surface-elevated);
-      box-shadow: var(--shadow);
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-family: var(--font-sans);
-      font-size: 0.84rem;
-      line-height: 1.5;
-    }
-
-    thead {
-      background: var(--surface);
-    }
-
-    th, td {
-      text-align: left;
-      padding: 0.75rem 0.9rem;
-      border-bottom: 1px solid var(--border);
-      vertical-align: top;
-    }
-
-    th {
-      font-weight: 700;
-      color: var(--text);
-      white-space: nowrap;
-    }
-
-    tbody tr:last-child td {
-      border-bottom: none;
-    }
-
-    .badge {
-      display: inline-block;
-      font-size: 0.72rem;
-      font-weight: 700;
-      padding: 0.12rem 0.45rem;
-      border-radius: 999px;
-      letter-spacing: 0.02em;
-    }
-
-    .badge-yes {
-      background: var(--accent-2-soft);
-      color: var(--accent-2);
-    }
-
-    .badge-partial {
-      background: var(--accent-3-soft);
-      color: var(--accent-3);
-    }
-
-    .badge-no {
-      background: var(--surface);
-      color: var(--text-faint);
-    }
-
-    /* Diagram Figure */
-    figure.diagram {
-      margin: 2.25rem 0;
-      padding: 1.35rem;
-      background: var(--surface-elevated);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      box-shadow: var(--shadow);
-    }
-
-    figure.diagram svg {
-      width: 100%;
-      height: auto;
-      display: block;
-    }
-
-    figcaption {
-      margin-top: 1rem;
-      padding-top: 0.85rem;
-      border-top: 1px solid var(--border);
-      font-family: var(--font-sans);
-      font-size: 0.8rem;
-      line-height: 1.5;
-      color: var(--text-muted);
-    }
-
-    /* Capability Cards */
-    .capability-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 1.15rem;
-      margin: 1.85rem 0;
-    }
-
-    @media (min-width: 680px) {
-      .capability-grid {
-        grid-template-columns: 1fr 1fr;
-      }
-    }
-
-    .cap-card {
-      background: var(--surface-elevated);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 1.2rem 1.25rem;
-      box-shadow: var(--shadow);
-    }
-
-    .cap-num {
-      font-family: var(--font-mono);
-      font-size: 0.72rem;
-      color: var(--accent);
-      font-weight: 700;
-      margin-bottom: 0.35rem;
-      display: block;
-    }
-
-    .cap-card h3 {
-      margin: 0 0 0.5rem;
-      font-size: 0.98rem;
-    }
-
-    .cap-card p {
-      font-family: var(--font-sans);
-      font-size: 0.86rem;
-      line-height: 1.58;
-      color: var(--text-muted);
-      margin: 0;
-    }
-
-    /* Embedded X Thread Card */
-    .x-thread {
-      margin: 2rem 0;
-      background: var(--surface-elevated);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      box-shadow: var(--shadow);
-      overflow: hidden;
-      font-family: var(--font-sans);
-    }
-
-    .x-thread-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-      padding: 0.95rem 1.2rem;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-    }
-
-    .x-author {
-      display: flex;
-      align-items: center;
-      gap: 0.7rem;
-      text-decoration: none;
-      color: var(--text);
-    }
-
-    .x-avatar {
-      width: 38px;
-      height: 38px;
-      border-radius: 50%;
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
-      color: #ffffff;
-      font-weight: 700;
-      font-size: 0.86rem;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      letter-spacing: 0.03em;
-    }
-
-    .x-author-meta {
-      display: flex;
-      flex-direction: column;
-      line-height: 1.25;
-    }
-
-    .x-name {
-      font-weight: 700;
-      font-size: 0.9rem;
-      color: var(--text);
-    }
-
-    .x-handle {
-      font-size: 0.78rem;
-      color: var(--text-faint);
-    }
-
-    .x-logo {
-      color: var(--text-muted);
-      width: 18px;
-      height: 18px;
-      flex-shrink: 0;
-      transition: color 0.15s;
-    }
-
-    .x-logo:hover {
-      color: var(--text);
-    }
-
-    .x-posts {
-      padding: 1.1rem 1.25rem 0.4rem;
-    }
-
-    .x-post {
-      position: relative;
-      display: grid;
-      grid-template-columns: 28px minmax(0, 1fr);
-      gap: 0.8rem;
-      padding-bottom: 1.15rem;
-    }
-
-    .x-post-rail {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }
-
-    .x-post-num {
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-      background: var(--accent-soft);
-      color: var(--accent);
-      font-family: var(--font-mono);
-      font-size: 0.7rem;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-
-    .x-post-line {
-      width: 2px;
-      flex: 1;
-      margin-top: 6px;
-      background: var(--border);
-      border-radius: 2px;
-    }
-
-    .x-post:last-child .x-post-line {
-      display: none;
-    }
-
-    .x-post-body {
-      font-size: 0.9rem;
-      line-height: 1.56;
-      color: var(--text);
-    }
-
-    .x-post-body p {
-      margin: 0 0 0.55rem;
-    }
-
-    .x-post-body p:last-child {
-      margin-bottom: 0;
-    }
-
-    .x-thread-footer {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      padding: 0.75rem 1.2rem;
-      background: var(--surface);
-      border-top: 1px solid var(--border);
-      font-size: 0.78rem;
-      color: var(--text-faint);
-    }
-
-    .x-thread-link {
-      font-weight: 600;
-      color: var(--accent);
-      text-decoration: none;
-    }
-
-    .x-thread-link:hover {
-      text-decoration: underline;
-    }
-
-    /* Footer */
-    footer {
-      margin-top: 4rem;
-      padding-top: 1.75rem;
-      border-top: 1px solid var(--border);
-      font-family: var(--font-sans);
-      font-size: 0.82rem;
-      color: var(--text-faint);
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 0.75rem;
-    }
-
-    @media print {
-      .topbar, .toc, .progress-bar { display: none !important; }
-      .page-grid { display: block; padding: 0; }
-      body { font-size: 12pt; }
-    }
-  </style>
+  <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <div class="progress-bar" id="progressBar" aria-hidden="true"></div>
 
   <nav class="topbar" aria-label="Primary">
     <div class="topbar-inner">
-      <a class="brand" href="#top">
+      <a class="brand" href="./index.html">
         <span class="brand-dot" aria-hidden="true"></span>
-        <span>Architecture Essay</span>
+        <span>The Post-SSH Forge</span>
       </a>
+      <div class="nav-links">
+        <a class="topbar-link current" href="./index.html">Overview</a>
+        <a class="topbar-link" href="./identity-and-social-graph.html">Identity &amp; Social Graph</a>
+        <a class="topbar-link" href="./supply-chain-and-ci.html">Supply-Chain &amp; CI</a>
+        <a class="topbar-link" href="./scale-and-skeptics.html">Scale &amp; Skeptics</a>
+      </div>
       <div class="topbar-actions">
-        <a class="topbar-link" href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">Repository</a>
+        <a class="topbar-link" href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">GitHub</a>
         <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle color theme">Theme</button>
       </div>
     </div>
@@ -754,24 +31,28 @@
 
   <div class="page-grid" id="top">
     <aside class="toc" aria-label="Table of contents">
-      <p class="toc-title">Contents</p>
+      <p class="toc-title">On This Page</p>
       <ol>
         <li><a href="#s1">I. The Accidental Split</a></li>
         <li><a href="#s2">II. Unbundling SSH</a></li>
-        <li><a href="#s3">III. Iroh vs. Tailscale</a></li>
-        <li><a href="#s4">IV. Control Plane &amp; Delegated Authority</a></li>
-        <li><a href="#s5">V. Scion, Jujutsu &amp; CoW</a></li>
-        <li><a href="#s6">VI. Emergent Possibilities</a></li>
-        <li><a href="#s7">VII. Supply-Chain Security</a></li>
-        <li><a href="#s8">VIII. Identity Gap &amp; Market Opportunity</a></li>
-        <li><a href="#s9">IX. Engineering Sharp Edges</a></li>
-        <li><a href="#s10">X. From Archives to Fabrics</a></li>
+        <li><a href="#s3">III. The Forge as Control Plane</a></li>
+        <li><a href="#s4">IV. Jujutsu Meets Copy-on-Write</a></li>
+        <li><a href="#s5">V. Six Emergent Possibilities</a></li>
+        <li><a href="#s6">VI. Market &amp; Engineering Reality</a></li>
+        <li><a href="#s7">VII. From Archives to Fabrics</a></li>
       </ol>
+      <hr class="toc-divider" />
+      <p class="toc-title">Deep-Dive Companions</p>
+      <ul class="toc-companion">
+        <li><a href="./identity-and-social-graph.html">Identity, Delegation &amp; Social Graph &rarr;</a></li>
+        <li><a href="./supply-chain-and-ci.html">Supply-Chain Security &amp; npm &rarr;</a></li>
+        <li><a href="./scale-and-skeptics.html">Scion, APFS CoW &amp; SSH Skeptics &rarr;</a></li>
+      </ul>
     </aside>
 
     <article>
       <header>
-        <p class="kicker">Systems Architecture &middot; Developer Infrastructure</p>
+        <p class="kicker">Architecture Monograph &middot; Core Essay</p>
         <h1>The Post-SSH Forge: Unifying Code Hosting, Copy-on-Write Sandboxes, and Peer-to-Peer Agent Sessions</h1>
         <p class="subtitle">How combining Jujutsu, Btrfs copy-on-write workspaces, Rex’s persistent terminal server, and Iroh’s QUIC networking turns a passive Git host into a live, distributed execution fabric.</p>
         <div class="meta">
@@ -779,40 +60,53 @@
           <span>&middot;</span>
           <span>December 2026</span>
           <span>&middot;</span>
-          <span>20 min read</span>
+          <span>9 min read (core essay)</span>
         </div>
         <div class="meta-tags">
           <span class="tag">iroh</span>
           <span class="tag">quic</span>
           <span class="tag">rex</span>
           <span class="tag">jujutsu</span>
-          <span class="tag">scion</span>
           <span class="tag">btrfs-cow</span>
           <span class="tag">delegated-auth</span>
         </div>
       </header>
 
+      <div class="roadmap">
+        <p class="roadmap-title">How to Read This Architecture Site</p>
+        <p>This landing page presents the end-to-end thesis cleanly. Three focused companion pages unpack the deepest governance, security, and scaling trade-offs without weighing down the main narrative:</p>
+        <div class="roadmap-grid">
+          <a class="roadmap-card" href="./identity-and-social-graph.html">
+            <span class="roadmap-card-kicker">Deep Dive 01</span>
+            <span class="roadmap-card-title">Identity, Delegated Authority &amp; The Social Graph</span>
+            <span class="roadmap-card-desc">The two-box identity gap, Mike Hostetler’s SOX framing, Infisical, Lauren Tan’s multiplayer social cues, PR triage, and the market opportunity.</span>
+          </a>
+          <a class="roadmap-card" href="./supply-chain-and-ci.html">
+            <span class="roadmap-card-kicker">Deep Dive 02</span>
+            <span class="roadmap-card-title">Supply-Chain Security, BYO-Compute &amp; npm</span>
+            <span class="roadmap-card-desc"><code>tj-actions</code>, Shai-Hulud, MicroVM CoW sandboxes, third-party GitHub runners (Blacksmith, RunsOn), and whether npm is redeemable.</span>
+          </a>
+          <a class="roadmap-card" href="./scale-and-skeptics.html">
+            <span class="roadmap-card-kicker">Deep Dive 03</span>
+            <span class="roadmap-card-title">Agent-Scale VCS, Scion &amp; Pragmatic Skeptics</span>
+            <span class="roadmap-card-desc">Answering the “SSH only syncs state” skeptic, Anthropic’s Scion monorepo case study, and local macOS APFS CoW tools like <code>clove.fast</code>.</span>
+          </a>
+        </div>
+      </div>
+
       <section id="s1">
         <h2><span class="sec-num">Section I</span>The Accidental Split Between Code, Compute, and Connection</h2>
-        <p>Modern software development is awkwardly fractured across three separate systems stitched together with thirty-year-old glue. First, a <strong>code host</strong> (GitHub, GitLab, Forgejo) stores static Git text and reacts to pushes by booting cold CI containers. Second, <strong>remote execution</strong> relies on SSH piped into <code>tmux</code>—or proprietary cloud devboxes that lock your compute inside one vendor’s datacenter. Third, a <strong>private overlay network</strong> (Tailscale, corporate VPNs, or bastion hosts) tries to make laptops, home workstations, and cloud runners reachable across NATs and firewalls.</p>
-        <p>For human-speed, single-branch development, that seamy stack was tolerable. The arrival of parallel AI coding agents has blown it wide open. When a single engineer routinely supervises five or ten concurrent sessions across a laptop, a home Linux server, and an on-demand GPU instance, every legacy compromise hurts at once: cold-starting containers burns minutes rebuilding <code>target/</code> or <code>node_modules/</code>; TCP-bound SSH connections freeze or die across Wi-Fi and cellular handoffs; Git’s detached HEADs and blocking merge conflicts derail autonomous workflows; and agent orchestrators like Herdr still depend on manually enrolling each machine into a Tailnet and piping sessions over SSH.</p>
-        <p>This essay examines what becomes possible if a successor to GitHub is designed from first principles around four composable primitives: <strong>Jujutsu (<code>jj</code>)</strong> for revision control, <strong>copy-on-write filesystems (Btrfs)</strong> for instant warm isolation, <strong>Rex</strong> for durable terminal and agent state, and <strong>Iroh</strong> for peer-to-peer QUIC networking. Individually, each tool is an incremental upgrade. Integrated inside a code hosting platform, they collapse passive repositories, warm execution sandboxes, and remote agent sessions into a single coherent architecture.</p>
+        <p>Modern software development is fractured across three separate systems stitched together with thirty-year-old glue. First, a <strong>code host</strong> (GitHub, GitLab, Forgejo) stores static Git text and reacts to pushes by booting cold CI containers. Second, <strong>remote execution</strong> relies on SSH piped into <code>tmux</code>—or proprietary cloud devboxes that lock compute inside one vendor’s datacenter. Third, a <strong>private overlay network</strong> (Tailscale, corporate VPNs, or bastions) tries to make laptops, home workstations, and cloud runners reachable across NATs and firewalls.</p>
+        <p>For human-speed, single-branch development, that seamy stack was tolerable. The arrival of parallel AI coding agents has blown it wide open. When a single engineer routinely supervises five or ten concurrent sessions across a laptop, a home Linux server, and an on-demand GPU instance, every legacy compromise hurts at once: cold-starting containers burns minutes rebuilding <code>target/</code> or <code>node_modules/</code>; TCP-bound SSH connections drop across Wi-Fi and cellular handoffs; Git’s detached HEADs and blocking merge conflicts derail autonomous workflows; and agent orchestrators like Herdr still require manually enrolling every host into a Tailnet.</p>
+        <p>This monograph examines what becomes possible when a successor to GitHub is designed from first principles around four composable primitives: <strong>Jujutsu (<code>jj</code>)</strong> for revision control, <strong>copy-on-write filesystems (Btrfs)</strong> for instant warm isolation, <strong>Rex</strong> for durable terminal and agent state, and <strong>Iroh</strong> for peer-to-peer QUIC networking. Integrated inside a code forge, they collapse passive repositories, warm execution sandboxes, and remote agent sessions into one coherent fabric.</p>
       </section>
 
       <section id="s2">
         <h2><span class="sec-num">Section II</span>Unbundling SSH: Why Transport and Terminal State Belong Apart</h2>
-        <p>Much of the enthusiasm around newer remote-development tools comes from a growing impatience with <code>sshd</code>. Yet it is easy to confuse what replaces SSH unless we first recognize that SSH, designed in 1995, is not a single thing—it is a <strong>monolith bundling six separate responsibilities</strong> into one protocol: encrypted multiplexed transport, reachability, cryptographic peer authentication, user authorization and PAM integration, PTY/command execution, and file or port tunneling.</p>
-        <p>The sharpest criticisms of SSH target that historical bundling:</p>
-        <ul>
-          <li><strong>Privileged attack surface:</strong> Running a C daemon listening on port 22, linked against PAM and system libraries, creates a perennial target—memorably underscored by the <code>xz-utils</code> backdoor targeting <code>sshd</code> via <code>libsystemd</code> and <code>liblzma</code>.</li>
-          <li><strong>TCP fragility and head-of-line blocking:</strong> TCP binds connections to IP addresses (network roaming kills sessions) and stalls every multiplexed SSH channel behind a single dropped packet.</li>
-          <li><strong>Ephemeral session state:</strong> SSH treats a terminal as a transient byte stream. Keeping processes alive requires nesting <code>tmux</code> inside SSH, introducing double-parsing, scrollback and clipboard friction, and awkward multi-device handoffs.</li>
-          <li><strong>Coarse, static trust:</strong> Managing <code>authorized_keys</code> files scales poorly, lacks built-in revocation, and grants binary, all-or-nothing shell access—a poor fit for autonomous agents that should receive narrow, time-bounded capabilities rather than unrestricted POSIX shells.</li>
-        </ul>
-
-        <p>Mitchell Hashimoto’s company <strong>Superlogical</strong> illustrates the power of unbundling with <strong>Rex</strong>. Built on the <code>libghostty</code> rendering core, Rex inverts the classic multiplexer: a userspace background daemon (<code>rex-server</code>) owns long-lived PTYs and streams native state to desktop, CLI, or mobile clients. Crucially, Rex replaces the entire SSH Swiss-army knife over one protocol—interactive durable shells, structured JSON remote execution (<code>rex run</code>, <code>rex capture</code>, <code>rex wait</code>), native file transfers (<code>rex cp</code> and Finder drag-and-drop), automatic port forwarding (<code>rex forward open</code>), and standardized agent state signaling via <strong>OSC 7501</strong> (working, blocked, idle, done) and <strong>OSC 7577</strong> (program resume).</p>
-
-        <p>Just as important is what Rex <em>refuses</em> to build. By default, <code>rex-server</code> listens only on a local Unix socket or Windows named pipe and deliberately avoids inventing a custom user/password/key database. Caller identity is delegated completely to the transport layer—typically an embedded Tailscale node (<code>rex server start --tailscale</code>) with MagicDNS and post-quantum HTTPS certificates, or system SSH where preferred. Because that transport boundary is so clean, the community has already built sidecars such as <code>rex-iroh</code> that tunnel Rex’s local sockets directly over Iroh peer-to-peer QUIC streams without touching Rex’s core.</p>
+        <p>Much of the enthusiasm for newer remote-development tooling reflects a growing impatience with <code>sshd</code>. Yet SSH, designed in 1995, is not a single thing—it is a <strong>monolith bundling six distinct jobs</strong>: encrypted multiplexed transport, reachability, cryptographic peer authentication, user authorization/PAM, PTY/command execution, and file or port tunneling.</p>
+        <p>The sharpest criticisms of SSH target that bundling: a privileged C daemon exposed on port 22 (underscored by the <code>xz-utils</code> backdoor targeting <code>sshd</code>), TCP head-of-line blocking and roaming drops, ephemeral sessions that force awkward <code>tmux</code> nesting, and coarse <code>authorized_keys</code> trust granting all-or-nothing POSIX shells.</p>
+        <p>Mitchell Hashimoto’s company <strong>Superlogical</strong> illustrates how cleanly SSH unbundles with <strong>Rex</strong>. Built on <code>libghostty</code>, Rex puts a userspace daemon (<code>rex-server</code>) in charge of durable PTYs and replaces the entire SSH verb set—interactive shells, structured JSON remote execution (<code>rex run</code>, <code>rex capture</code>, <code>rex wait</code>), native file transfer (<code>rex cp</code> and drag-and-drop), automatic port forwarding (<code>rex forward open</code>), and standardized agent state protocols (<strong>OSC 7501</strong> and <strong>OSC 7577</strong>).</p>
+        <p>Just as important is what Rex refuses to build: <code>rex-server</code> listens locally on a Unix socket and delegates caller identity completely to the transport layer—an embedded Tailscale node by default, or SSH where preferred. Because that transport seam is so clean, community sidecars like <code>rex-iroh</code> already tunnel Rex directly over Iroh peer-to-peer QUIC streams without modifying Rex itself.</p>
 
         <div class="table-wrap">
           <table>
@@ -872,118 +166,25 @@
           </table>
         </div>
 
-        <p>The lesson of that matrix is straightforward: neither QUIC, nor Iroh, nor Rex is a solo substitute for SSH. Each replaces a clean vertical slice of the old monolith—and the real architectural question is which layer should own the remaining slice: <strong>identity, discovery, and authorization</strong>.</p>
-
-        <h3>Answering the Pragmatic Skeptic: “What if SSH Only Syncs State?”</h3>
-        <p>A sharp systems engineer will push back right here: <em>“Sure, streaming raw TUI frames over <code>tmux</code>-inside-SSH is clunky—fix the state-sync protocol, and keep SSH as the boring, battle-tested transport underneath. Why introduce Iroh at all?”</em></p>
-        <p>That skepticism deserves a direct concession: <strong>for a single developer or small team talking to a few static, already-reachable boxes, running state sync over <code>ssh://</code> works fine.</strong> A next-generation code host should support SSH as an optional day-one transport so skeptics can immediately benefit from warm CoW workspaces and <code>jj</code> without changing their network habits. Where SSH still hits a wall—even with zero TUI streaming—is everything that happens once you leave the static-server regime:</p>
-        <ul>
-          <li><strong>NAT traversal for BYO-compute:</strong> SSH assumes a reachable port 22. Reaching a home workstation, office Mac mini, or ephemeral spot GPU still forces reverse tunnels or a separate VPN.</li>
-          <li><strong>Mixed-workload head-of-line blocking:</strong> Even pure state sync multiplexes tiny latency-sensitive RPCs (status updates, locks, op-log entries) alongside multi-hundred-megabyte build caches. Over a single SSH TCP connection, one lost packet stalls every control message, and switching Wi-Fi networks tears down the stream.</li>
-          <li><strong>Multi-peer blob distribution:</strong> SSH is strictly a 1-to-1 pipe; Iroh natively moves resumable, BLAKE3-verified chunks peer-to-peer across LAN teammates, home servers, and edge nodes while discovering ephemeral runners via gossip.</li>
-          <li><strong>Authorization granularity:</strong> SSH authenticates Unix users on machines, not scoped capabilities on code objects—a distinction that becomes decisive as soon as teams and agent fleets grow.</li>
-        </ul>
+        <a class="deep-dive-link" href="./scale-and-skeptics.html#ssh-skeptic">
+          <span><strong>Skeptical about replacing SSH?</strong> What if SSH is only used for state sync, not TUI streaming?</span>
+          <span>Read Deep Dive 03 &rarr;</span>
+        </a>
       </section>
 
       <section id="s3">
-        <h2><span class="sec-num">Section III</span>Iroh vs. Tailscale: Why Context Determines the Winner</h2>
-        <p>It is tempting to look at Iroh’s Rust/QUIC foundation and assume it strictly supersedes Tailscale. In reality, they optimize for different operational worlds, and ignoring what Tailscale provides leads straight into rebuilding half of it poorly.</p>
-        <p><strong>What Tailscale provides that Iroh intentionally leaves out:</strong> Tailscale is a managed Layer-3 mesh VPN paired with a complete enterprise control plane. It integrates with Google, GitHub, Okta, and Passkeys; offers declarative ACLs and audit trails; provides human-readable MagicDNS names with Let’s Encrypt TLS certificates; routes arbitrary legacy IP traffic unmodified (browsers, Postgres clients, Prometheus, IDEs); and—most critically—gives administrators <strong>one-click instant revocation</strong> when a laptop is stolen or an engineer leaves a company.</p>
-        <p>For a standalone terminal vendor like Superlogical, embedding Tailscale is pragmatically brilliant. A terminal emulator should not have to become an identity provider, certificate authority, and enterprise directory. Tailscale already satisfies security teams and already lives on millions of developer laptops and phones.</p>
-        <p><strong>Where Iroh genuinely excels over Tailscale:</strong> Iroh moves connectivity from Layer 3 into the application layer. Every peer is identified by an Ed25519 public key (<code>EndpointId</code>), connects over QUIC with automatic UDP hole-punching and stateless relay fallback, and routes multiple sub-protocols over a single connection via <strong>ALPN</strong> (Application-Layer Protocol Negotiation). That yields four distinct structural advantages:</p>
+        <h2><span class="sec-num">Section III</span>Iroh vs. Tailscale—and Why the Code Forge Changes Everything</h2>
+        <p>For a standalone terminal app like Rex, embedding <strong>Tailscale</strong> is pragmatically smart. Tailscale supplies everything a raw P2P library like <strong>Iroh</strong> intentionally omits: SSO integration (Okta, Google, GitHub, Passkeys), centralized ACLs, MagicDNS names with HTTPS certs, whole-OS Layer-3 routing, and one-click revocation when a laptop is lost. A terminal emulator should not have to build its own enterprise identity provider.</p>
+        <p><strong>A successor to GitHub flips that equation completely—because a code forge <em>already is</em> an identity provider, org directory, RBAC policy engine, audit plane, and global edge network.</strong> When the code host itself serves as Iroh’s control plane and certificate authority, Tailscale drops from a prerequisite to an optional enterprise overlay, and the forge unlocks two decisive upgrades over any VPN:</p>
         <ul>
-          <li><strong>No shared VPN required for collaboration:</strong> Granting an external collaborator or contractor access to one session or branch is a matter of passing a scoped cryptographic ticket, not inviting them into your corporate tailnet.</li>
-          <li><strong>Effortless ephemeral compute:</strong> Generating a throwaway <code>EndpointId</code> in memory for a five-minute agent sandbox or CI runner takes microseconds and leaves zero node clutter or plan-limit friction in an admin console.</li>
-          <li><strong>True application-level multiplexing:</strong> Independent QUIC streams prevent a verbose compiler or runaway agent log from head-of-line blocking interactive keystrokes or repository sync on the same connection. Composable crates—<code>iroh-blobs</code> (BLAKE3 content-addressed transfers), <code>iroh-gossip</code> (pub/sub swarms), and <code>iroh-docs</code> (CRDT state sync)—share the exact same identity and wire.</li>
-          <li><strong>Zero third-party SaaS lock-in:</strong> Iroh works directly peer-to-peer on LANs even with no internet connectivity, and its stateless relays are trivial to self-host.</li>
+          <li><strong>Code-object authorization instead of machine networking:</strong> A VPN asks <em>“Can Alice reach <code>build-box-3</code>?”</em> The forge asks <em>“Does Alice have review rights on <code>acme/api</code> PR #412?”</em>—and mints a 15-minute signed capability token letting her attach to the exact Rex pane and Btrfs/<code>jj</code> snapshot for PR #412, pull its BLAKE3 blobs, and touch nothing else on that machine.</li>
+          <li><strong>Human-rooted delegated authority &amp; social context:</strong> Neither machine keys (SSH/Tailscale) nor permanent “bot accounts on the org chart” survive when one engineer forks an agent 1,000 times before lunch. The forge anchors every ephemeral agent key in a cryptographic delegation chain from an accountable human—and layers a formal + inferred authority graph on top for multiplayer bot coordination and PR triage.</li>
         </ul>
-      </section>
-
-      <section id="s4">
-        <h2><span class="sec-num">Section IV</span>The Pivot: The Code Forge as Control Plane &amp; Human-Delegated Authority</h2>
-        <p>Here is the architectural insight that changes the entire trade-off: <strong>every capability that Tailscale provides and Iroh lacks is something a code hosting platform already has to build anyway.</strong></p>
-        <p>A successor to GitHub already owns user identities, organization hierarchies, SSO/SAML/Passkey authentication, granular repository and branch permissions, offboarding and revocation workflows, audit logs, human-readable names (<code>acme/api</code>, <code>pr/412</code>, <code>ws/alice-auth</code>), and global edge infrastructure. When that forge integrates Iroh and Rex directly, Tailscale’s control plane becomes redundant—and the forge can actually enforce a <em>strictly better</em> security model than a VPN.</p>
-
-        <div class="callout teal">
-          <span class="callout-label">Key Architectural Upgrade</span>
-          <p><strong>Machine-scoped networking vs. code-object authorization.</strong> A VPN answers a coarse network question: <em>“Can Alice reach <code>build-box-3</code>?”</em> A forge acting as Iroh’s certificate authority answers a semantic engineering question: <em>“Alice has review permission on <code>acme/api</code> PR #412—mint a 15-minute signed capability token letting her attach to the exact Rex session and Btrfs/<code>jj</code> sandbox for PR #412, pull its BLAKE3 build blobs, and touch nothing else on that machine.”</em></p>
-        </div>
-
-        <h3>Humans Are the Unit of Management—Not Machines, and Not “Agents on the Org Chart”</h3>
-        <p>Notice why SSH-as-state-sync still feels comfortable inside a five-person startup: at small scale, <strong>machine identity</strong> (<code>alice@build01</code> via <code>authorized_keys</code>) is a convenient proxy for human accountability because everyone knows all five engineers and all three servers personally. That proxy collapses the moment a single host runs hundreds of concurrent agent instances across multiple repositories and contributors.</p>
-        <p>Just as importantly, the naive industry reaction—treating AI agents as independent “employees” with their own org-chart seats, bot accounts, and static service credentials—breaks for the exact same reason. As Mike Hostetler articulated concisely in a widely shared December 2026 thread on governing software agents:</p>
-
-        <aside class="x-thread" aria-label="Embedded X thread by Mike Hostetler">
-          <div class="x-thread-header">
-            <a class="x-author" href="https://x.com/mikehostetler/status/2132191408228294662" target="_blank" rel="noopener">
-              <div class="x-avatar" aria-hidden="true">MH</div>
-              <div class="x-author-meta">
-                <span class="x-name">Mike Hostetler // Actors &amp; Agents on the BEAM</span>
-                <span class="x-handle">@mikehostetler &middot; Dec 13, 2026</span>
-              </div>
-            </a>
-            <a href="https://x.com/mikehostetler/status/2132191408228294662" target="_blank" rel="noopener" aria-label="Open original thread on X">
-              <svg class="x-logo" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
-              </svg>
-            </a>
-          </div>
-          <div class="x-posts">
-            <div class="x-post">
-              <div class="x-post-rail">
-                <span class="x-post-num">1</span>
-                <span class="x-post-line"></span>
-              </div>
-              <div class="x-post-body">
-                <p><strong>Stop putting humans and agents on the same playing field.</strong></p>
-                <p>Business friends, those far from agents, pitch me on “X for Agents” regularly. They all make the same assumption: An “Agent” is an independent participant and must be managed just like hiring an employee. Wrong.</p>
-              </div>
-            </div>
-            <div class="x-post">
-              <div class="x-post-rail">
-                <span class="x-post-num">2</span>
-                <span class="x-post-line"></span>
-              </div>
-              <div class="x-post-body">
-                <p>The fundamental mistake is assuming an agent is a bounded unit of management.</p>
-                <p>I can create an agent, modify it 100 times, fork it into 1,000 concurrent instances and discard them all before lunch. What exactly are you managing?</p>
-              </div>
-            </div>
-            <div class="x-post">
-              <div class="x-post-rail">
-                <span class="x-post-num">3</span>
-                <span class="x-post-line"></span>
-              </div>
-              <div class="x-post-body">
-                <p><strong>Humans are the unit of management. Agents are a means of executing delegated work.</strong></p>
-                <p>A human should be accountable for what an agent is authorized to do, under what conditions, and with what consequences. Think SOX controls.</p>
-              </div>
-            </div>
-            <div class="x-post">
-              <div class="x-post-rail">
-                <span class="x-post-num">4</span>
-                <span class="x-post-line"></span>
-              </div>
-              <div class="x-post-body">
-                <p>Give me an org chart of accountable humans and a map of the authority they’ve delegated to software.</p>
-                <p>That’s something I can govern, audit, measure and manage risk against. Why does the agent need a seat on the org chart?</p>
-              </div>
-            </div>
-          </div>
-          <div class="x-thread-footer">
-            <span>Lineage &amp; Governance Framing &middot; Thread (1–4)</span>
-            <a class="x-thread-link" href="https://x.com/mikehostetler/status/2132191408228294662" target="_blank" rel="noopener">Read original thread on X &rarr;</a>
-          </div>
-        </aside>
-
-        <p>This framing exposes why <strong>human-rooted cryptographic delegation</strong> is the right identity model for a next-generation forge. Neither a machine key (SSH/Tailscale) nor a persistent bot account (“Agent #418”) is the right unit of governance. Instead, the forge anchors every action in a verifiable delegation chain:</p>
-        <p style="font-family: var(--font-mono); font-size: 0.82rem; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem 1rem; overflow-x: auto;">Accountable Human (SSO / Root Ed25519) &rarr; Bounded Task Capability (PR #412, 30m TTL, no prod secrets) &rarr; 1..N Ephemeral Agent Keys (Iroh EndpointId)</p>
-        <p>Forking an agent 1,000 times before lunch creates zero org-chart bloat, zero <code>authorized_keys</code> churn, and zero VPN node sprawl—because every commit, blob, and Rex transcript cryptographically traces back to the single accountable human and the exact boundaries of authority they delegated. Revoking that delegation—or offboarding the human—cuts off all 1,000 ephemeral instances simultaneously. That is SOX-grade governance built directly into the wire protocol.</p>
 
         <figure class="diagram">
           <svg viewBox="0 0 760 410" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="arch-title arch-desc">
             <title id="arch-title">Architecture of a Post-SSH Code Forge</title>
-            <desc id="arch-desc">Diagram showing the Forge Control Plane minting short-lived capability tokens and resolving names, while Developer Clients, Peer Compute Nodes, and Warm Forge Sandboxes communicate directly over Iroh QUIC ALPN multiplexed channels carrying Rex sessions, Jujutsu sync, BLAKE3 blobs, and agent gossip.</desc>
+            <desc id="arch-desc">Diagram showing the Forge Control Plane minting short-lived human-delegated capability tokens and resolving names, while Developer Clients and Forge/BYO Compute Nodes communicate directly over Iroh QUIC ALPN multiplexed channels carrying Rex sessions, Jujutsu sync, BLAKE3 blobs, and agent gossip.</desc>
             <defs>
               <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                 <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
@@ -993,14 +194,13 @@
               </marker>
             </defs>
 
-            <!-- Control Plane Banner -->
             <rect x="20" y="16" width="720" height="86" rx="10" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.2" />
-            <text x="38" y="40" font-family="var(--font-sans)" font-size="11" font-weight="700" letter-spacing="1" fill="var(--accent)">FORGE CONTROL PLANE (REPLACES VPN ADMIN &amp; AUTHORIZED_KEYS)</text>
+            <text x="38" y="40" font-family="var(--font-sans)" font-size="11" font-weight="700" letter-spacing="1" fill="var(--accent)">FORGE CONTROL PLANE (IDENTITY, DELEGATION &amp; AUTHORITY GRAPH)</text>
             <rect x="38" y="52" width="160" height="36" rx="6" fill="var(--surface-elevated)" stroke="var(--border)" />
-            <text x="118" y="74" text-anchor="middle" font-family="var(--font-sans)" font-size="11.5" font-weight="600" fill="var(--text)">SSO &amp; Org RBAC</text>
+            <text x="118" y="74" text-anchor="middle" font-family="var(--font-sans)" font-size="11.5" font-weight="600" fill="var(--text)">SSO, Org Chart &amp; RBAC</text>
 
             <rect x="212" y="52" width="168" height="36" rx="6" fill="var(--surface-elevated)" stroke="var(--border)" />
-            <text x="296" y="74" text-anchor="middle" font-family="var(--font-sans)" font-size="11.5" font-weight="600" fill="var(--text)">Short-Lived Capability CA</text>
+            <text x="296" y="74" text-anchor="middle" font-family="var(--font-sans)" font-size="11.5" font-weight="600" fill="var(--text)">Delegated Capability CA</text>
 
             <rect x="394" y="52" width="168" height="36" rx="6" fill="var(--surface-elevated)" stroke="var(--border)" />
             <text x="478" y="74" text-anchor="middle" font-family="var(--font-sans)" font-size="11.5" font-weight="600" fill="var(--text)">Repo / PR &rarr; EndpointId</text>
@@ -1008,13 +208,11 @@
             <rect x="576" y="52" width="146" height="36" rx="6" fill="var(--surface-elevated)" stroke="var(--border)" />
             <text x="649" y="74" text-anchor="middle" font-family="var(--font-sans)" font-size="11.5" font-weight="600" fill="var(--text)">Stateless Edge Relays</text>
 
-            <!-- Dashed control lines -->
             <line x1="140" y1="102" x2="140" y2="146" stroke="var(--text-faint)" stroke-width="1.2" stroke-dasharray="4 4" marker-end="url(#arrow-muted)" />
             <line x1="600" y1="102" x2="600" y2="146" stroke="var(--text-faint)" stroke-width="1.2" stroke-dasharray="4 4" marker-end="url(#arrow-muted)" />
             <text x="150" y="130" font-family="var(--font-sans)" font-size="10" fill="var(--text-faint)">capability certs &amp; discovery</text>
             <text x="454" y="130" font-family="var(--font-sans)" font-size="10" fill="var(--text-faint)">policy &amp; relay fallback</text>
 
-            <!-- Left Node: Developer Client -->
             <rect x="20" y="150" width="205" height="236" rx="10" fill="var(--surface-elevated)" stroke="var(--border-strong)" stroke-width="1.2" />
             <text x="36" y="176" font-family="var(--font-sans)" font-size="12" font-weight="700" fill="var(--text)">Developer Device</text>
             <text x="36" y="193" font-family="var(--font-mono)" font-size="10" fill="var(--text-faint)">Laptop / Mobile &middot; Ed25519 Key</text>
@@ -1033,7 +231,6 @@
 
             <text x="122" y="370" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" fill="var(--accent-2)">Iroh QUIC Endpoint</text>
 
-            <!-- Center Pipe: Iroh QUIC ALPN Multiplex -->
             <rect x="255" y="176" width="215" height="184" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.3" />
             <text x="362" y="199" text-anchor="middle" font-family="var(--font-sans)" font-size="11" font-weight="700" fill="var(--accent)">DIRECT P2P IROH QUIC</text>
             <text x="362" y="213" text-anchor="middle" font-family="var(--font-sans)" font-size="9.5" fill="var(--text-muted)">Single mTLS link &middot; Zero HOL blocking</text>
@@ -1050,18 +247,16 @@
             <rect x="271" y="319" width="183" height="24" rx="5" fill="var(--surface-elevated)" stroke="var(--border)" />
             <text x="362" y="335" text-anchor="middle" font-family="var(--font-mono)" font-size="10" fill="var(--text)">/gossip/1 &rarr; live status</text>
 
-            <!-- Bidirectional Arrows -->
             <line x1="227" y1="268" x2="253" y2="268" stroke="var(--accent)" stroke-width="2" marker-start="url(#arrow)" marker-end="url(#arrow)" />
             <line x1="472" y1="268" x2="498" y2="268" stroke="var(--accent)" stroke-width="2" marker-start="url(#arrow)" marker-end="url(#arrow)" />
 
-            <!-- Right Node: Warm Forge / BYO Compute Peer -->
             <rect x="500" y="150" width="240" height="236" rx="10" fill="var(--surface-elevated)" stroke="var(--border-strong)" stroke-width="1.2" />
             <text x="516" y="176" font-family="var(--font-sans)" font-size="12" font-weight="700" fill="var(--text)">Forge Host / BYO Compute</text>
             <text x="516" y="193" font-family="var(--font-mono)" font-size="10" fill="var(--text-faint)">Home Box / GPU / Cloud &middot; No sshd</text>
 
             <rect x="516" y="210" width="208" height="44" rx="6" fill="var(--accent-2-soft)" stroke="var(--accent-2)" stroke-width="0.9" />
-            <text x="528" y="228" font-family="var(--font-sans)" font-size="11" font-weight="600" fill="var(--text)">Btrfs CoW Subvolume Pool</text>
-            <text x="528" y="244" font-family="var(--font-sans)" font-size="9.5" fill="var(--text-muted)">Warm base + instant agent snapshots</text>
+            <text x="528" y="228" font-family="var(--font-sans)" font-size="11" font-weight="600" fill="var(--text)">Btrfs CoW + MicroVM Pool</text>
+            <text x="528" y="244" font-family="var(--font-sans)" font-size="9.5" fill="var(--text-muted)">Read-only base + throwaway overlays</text>
 
             <rect x="516" y="264" width="208" height="40" rx="6" fill="var(--surface)" stroke="var(--border)" />
             <text x="528" y="281" font-family="var(--font-sans)" font-size="11" font-weight="600" fill="var(--text)">Jujutsu (jj) Repo + Workspaces</text>
@@ -1073,279 +268,118 @@
 
             <text x="620" y="373" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" fill="var(--accent-2)">Direct P2P &middot; Zero Open Ports</text>
           </svg>
-          <figcaption><strong>Figure 1.</strong> The code forge provides identity, RBAC, object naming, short-lived capability certificates, and edge relays—removing the need for a separate VPN control plane—while developer clients and heterogeneous compute nodes communicate directly over multiplexed Iroh QUIC streams.</figcaption>
+          <figcaption><strong>Figure 1.</strong> The code forge provides identity, RBAC, object naming, human-delegated capability certificates, and edge relays—removing the need for a separate VPN control plane—while developer devices and heterogeneous BYO-compute peers communicate directly over multiplexed Iroh QUIC streams.</figcaption>
         </figure>
 
-        <p>Notice what this architecture also achieves for compute ownership. Platforms like GitHub Codespaces collapse hosting and execution only by pulling all compute into a single hyperscaler’s cloud. Because Iroh treats every peer symmetrically, a forge built on this model supports <strong>first-class Bring-Your-Own-Compute</strong>: a personal desktop at home, a Mac mini on a shelf, an on-prem company GPU cluster, and ephemeral cloud spot instances all join under the exact same authentication model. Traffic flows direct peer-to-peer at LAN or WAN speed whenever NAT hole-punching succeeds, falling back seamlessly to forge edge relays when restricted by corporate firewalls.</p>
+        <p>Because Iroh treats every peer symmetrically, this architecture makes <strong>Bring-Your-Own-Compute</strong> first-class without cloud lock-in: a personal desktop, an on-prem GPU cluster, and cloud spot VMs all register under the same identity plane, connecting directly peer-to-peer whenever NAT hole-punching succeeds.</p>
 
-        <h3>Where Enterprise Secrets Vaults &amp; SSH CAs (Like Infisical) Still Fit</h3>
-        <p>Large organizations already use platforms such as <strong>Infisical</strong> (or HashiCorp Vault, Smallstep, and Teleport) to replace static SSH keys with short-lived SSH certificates, manage <em>Machine Identities</em>, and—more recently—proxy external credentials to AI workloads via tools like Infisical’s <em>Agent Vault</em>. Does a post-SSH forge displace those tools?</p>
-        <p><strong>Only the SSH/workspace PKI half—not the enterprise secrets vault.</strong> Trying to turn a code host into the master vault for production Stripe keys, live database passwords, and cloud root IAM roles would violate separation of duties. Instead, the two systems divide responsibility cleanly:</p>
+        <a class="deep-dive-link" href="./identity-and-social-graph.html">
+          <span><strong>Deep Dive 01:</strong> Two-box identity gap, Mike Hostetler’s thread, Infisical, Lauren Tan’s social cues &amp; PR triage.</span>
+          <span>Read Identity &amp; Social Graph &rarr;</span>
+        </a>
+      </section>
 
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Concern</th>
-                <th>Post-SSH Forge (Capability CA)</th>
-                <th>Infisical / Enterprise Vault</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><strong>Repos, <code>jj</code> trees, Btrfs sandboxes, Rex panes, BYO hosts</strong></td>
-                <td><span class="badge badge-yes">Owned</span> Scoped Iroh capability certs (<strong>displaces SSH CA here</strong>)</td>
-                <td><span class="badge badge-no">Not needed</span></td>
-              </tr>
-              <tr>
-                <td><strong>Ephemeral agent forking &amp; attribution</strong></td>
-                <td><span class="badge badge-yes">Owned</span> Human-rooted delegation (<code>Alice &rarr; PR #412 &rarr; 1..N keys</code>)</td>
-                <td><span class="badge badge-partial">Avoids sprawl</span> No per-agent Machine Identities</td>
-              </tr>
-              <tr>
-                <td><strong>Production &amp; third-party secrets</strong> (DBs, cloud IAM, SaaS)</td>
-                <td><span class="badge badge-no">Never stored</span> Kept out of forge &amp; build MicroVMs</td>
-                <td><span class="badge badge-yes">Owned</span> Master vault, rotation, compliance</td>
-              </tr>
-              <tr>
-                <td><strong>External API proxying for agents</strong> (e.g., staging DB, Jira)</td>
-                <td><span class="badge badge-partial">Asserts identity</span> Mints signed human-delegated claim</td>
-                <td><span class="badge badge-yes">Owned</span> <em>Agent Vault</em> proxy injects secrets outside MicroVM</td>
-              </tr>
-              <tr>
-                <td><strong>Non-forge legacy infrastructure</strong> (bastions, switches, prod PAM)</td>
-                <td><span class="badge badge-no">Out of scope</span></td>
-                <td><span class="badge badge-yes">Owned</span> Short-lived SSH CA &amp; PAM</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+      <section id="s4">
+        <h2><span class="sec-num">Section IV</span>Collapsing the Forge and the Sandbox: Jujutsu Meets Copy-on-Write</h2>
+        <p>Fast networking and durable terminals solve only half the problem if spinning up an isolated workspace still takes minutes of cold checkout and dependency rebuilding. Standard Git worktrees—and stock <code>jj workspace add</code>—share the version-control object store but leave behind untracked build trees (<code>target/</code>, <code>node_modules/</code>, <code>.venv/</code>).</p>
+        <p>Pairing a <strong>copy-on-write filesystem (Btrfs subvolumes or reflinks)</strong> with <strong>Jujutsu (<code>jj</code>)</strong> changes workspace economics completely:</p>
+        <ul>
+          <li><strong>Millisecond warm clones:</strong> A read-only baseline subvolume holds both the repository and compiled build caches. Spawning a new agent sandbox becomes an instant <code>btrfs subvolume snapshot</code> (or <code>cp --reflink=always</code>) consuming near-zero extra disk blocks until files diverge.</li>
+          <li><strong>Agent-proof version control:</strong> <code>jj</code> auto-snapshots working copies, preserves immutable <strong>Change IDs</strong> across rewrites, keeps an undoable operation log, represents merge conflicts as <strong>first-class committed data</strong> (so parallel agents never wedge in detached HEADs), and ships a <strong>pluggable storage backend</strong> capable of sitting atop BLAKE3 <code>iroh-blobs</code> for massive monorepos.</li>
+        </ul>
 
-        <p>The result is stronger than either tool alone. Inside the forge, developers and forked agents never touch SSH certificates or pre-registered Machine Identities. At the boundary to external systems, the forge presents a signed, human-delegated task claim (<em>“SSO-verified Alice delegated read-only staging DB access to PR #412 for 20 minutes”</em>) to Infisical, which verifies the policy, logs <strong>Alice</strong>—not an anonymous bot account—in the SOX audit trail, and proxies the credential outside the untrusted agent MicroVM.</p>
+        <a class="deep-dive-link" href="./scale-and-skeptics.html#scion">
+          <span><strong>Deep Dive 03:</strong> How this compares to Anthropic’s Scion (30,000 merges/day) and macOS APFS tools like <code>clove.fast</code>.</span>
+          <span>Read Scale &amp; Skeptics &rarr;</span>
+        </a>
       </section>
 
       <section id="s5">
-        <h2><span class="sec-num">Section V</span>Beyond Git at Agent Scale: Anthropic’s Scion, Jujutsu, and Copy-on-Write</h2>
-        <p>Fast networking and durable terminals solve only half the problem if keeping repositories in sync and creating isolated workspaces still collapses under agent concurrency. In October 2026, Anthropic offered a vivid preview of where Git breaks: as autonomous Claude loops drove daily monorepo merges from 2,500 to over <strong>30,000 per day</strong>—with a ~100 GB history, a 25+ GB working copy, and roughly <strong>25 million CI checkouts per day</strong>—Git’s offline, full-clone, packfile-negotiation model hit a wall. Anthropic replaced Git internally with <strong>Scion</strong> (alongside a companion review tool, <em>Antique</em>): an always-online, server-centered VCS inspired by Google’s Piper and Meta’s Sapling, built around regional object caches, on-demand virtualized checkouts, and server-side merges.</p>
-        <p>That raises a natural architectural question: <strong>does Iroh solve the problem that forced Anthropic to build Scion?</strong> The honest answer is <em>partially—and when paired with Jujutsu’s pluggable backend and Btrfs CoW, it sketches an open-source “Scion for the rest of us.”</em></p>
-        <ul>
-          <li><strong>What Iroh solves (regional &amp; peer object caching):</strong> Git’s chatty packfile negotiation over SSH/HTTPS collapses when millions of runners fetch overlapping slices of a huge tree. Content-addressed BLAKE3 <code>iroh-blobs</code> naturally act like decentralized regional caches—peers fetch only missing tree and file hashes from whichever nearby peer (LAN host, warm cache node, or edge relay) already holds them.</li>
-          <li><strong>What Btrfs CoW solves (the cold-checkout tax):</strong> Standard Git worktrees—and even stock <code>jj workspace add</code>—share the object store but omit untracked build directories (<code>target/</code>, <code>node_modules/</code>, <code>.venv/</code>). Maintaining a periodically refreshed warm Btrfs subvolume turns every new agent sandbox or CI checkout into a millisecond <code>btrfs subvolume snapshot</code> (or <code>cp --reflink=always</code>) consuming near-zero extra disk blocks until files diverge. Local macOS tools like <code>clove.fast</code> (leveraging APFS <code>clonefile(2)</code>) already validate developer demand for one-second warm CoW worktrees—though local laptop clones alone lack Linux-grade MicroVM isolation, <code>jj</code> conflict semantics, and multi-machine federation.</li>
-          <li><strong>What Jujutsu (<code>jj</code>) solves (agent-proof history &amp; pluggable storage):</strong> Unlike Git, <code>jj</code> automatically snapshots working copies, tracks edits across rewrites via immutable <strong>Change IDs</strong>, maintains an undoable operation log, and represents merge conflicts as <strong>first-class committed data</strong> so parallel agents never wedge in detached HEADs or broken merges. Critically, <code>jj</code> was designed from day one with a <strong>pluggable storage backend</strong> (used internally at Google atop Piper)—meaning a next-generation forge can keep Git compatibility for ordinary repositories while swapping in an <code>iroh-blobs</code>-backed content-addressed store for massive monorepos.</li>
-          <li><strong>What Iroh alone does <em>not</em> solve:</strong> Iroh is a transport and content-addressed sync layer, not a virtual filesystem or high-throughput merge queue. Reaching Anthropic’s 30,000-merges/day extreme still requires <strong>on-demand virtualized checkouts</strong> (FUSE/EdenFS-style materialization atop <code>jj</code> + <code>iroh-blobs</code>) and <strong>server-side speculative merge queues</strong> on the forge.</li>
-        </ul>
-        <p>Even before reaching hyperscale monorepos, collapsing warm Btrfs subvolumes, <code>jj</code> metadata, and <code>rex-server</code> onto the same peer erases the artificial boundary between “code host” and “execution sandbox.” A push stops triggering a distant CI fleet to clone from scratch and instead becomes a near-instantaneous transition inside a warm filesystem tree.</p>
-      </section>
-
-      <section id="s6">
-        <h2><span class="sec-num">Section VI</span>Six Emergent Possibilities</h2>
-        <p>Replacing SSH with Tailscale + Rex is a major ergonomic win, yet it mostly improves workflows developers already perform. The true payoff of uniting <strong>Iroh + Rex + <code>jj</code> + Btrfs CoW</strong> inside a code forge is a set of workflows that are awkward or impossible on GitHub, Herdr, and Tailscale today.</p>
+        <h2><span class="sec-num">Section V</span>Six Emergent Possibilities</h2>
+        <p>The true payoff of uniting <strong>Iroh + Rex + <code>jj</code> + Btrfs CoW</strong> inside a code forge is a set of workflows that are awkward or impossible on GitHub, Herdr, and Tailscale today:</p>
 
         <div class="capability-grid">
           <div class="cap-card">
             <span class="cap-num">01 &middot; LIVE EXECUTION</span>
             <h3>Zero-Cold-Start CI &amp; Streaming PTYs</h3>
-            <p>Pushing a <code>jj</code> change snapshots a warm Btrfs tree with populated caches, runs tests or verification agents in milliseconds, and streams the live PTY directly into your local Rex window over the same Iroh QUIC link—complete with automatic preview port forwarding.</p>
+            <p>Pushing a <code>jj</code> change snapshots a warm Btrfs tree with populated caches, runs tests in milliseconds inside an offline MicroVM, and streams the live PTY straight into your local Rex window with automatic preview port forwarding.</p>
           </div>
 
           <div class="cap-card">
             <span class="cap-num">02 &middot; INTERACTIVE REVIEW</span>
             <h3>“Fork This Live Agent” Checkpoints</h3>
-            <p>Every milestone pairs a <code>jj</code> Change ID, a CoW filesystem snapshot, and an immutable Rex transcript stored as an <code>iroh-blob</code>. Instead of leaving static comments on a dead diff, a reviewer clicks <em>Fork at Turn 12</em> to get the exact compiled tree and steer a live agent down an alternate branch.</p>
+            <p>Every milestone binds a <code>jj</code> Change ID, a CoW filesystem snapshot, and an immutable Rex transcript (<code>iroh-blob</code>). Reviewers don’t just comment on static diffs—they fork a live agent at turn 12 with warm build state intact.</p>
           </div>
 
           <div class="cap-card">
             <span class="cap-num">03 &middot; PARALLELISM</span>
             <h3>Conflict-Tolerant Agent Swarms</h3>
-            <p>Spin up five agents across a laptop, home server, and cloud GPU box for milliseconds of CoW overhead. Because <code>jj</code> stores conflicts as commit data, overlapping outputs can be speculatively merged without failing and handed to a synthesizer agent or human, while <code>iroh-blobs</code> syncs large build artifacts P2P by BLAKE3 hash.</p>
+            <p>Fan out parallel agents across laptops, home servers, and cloud GPUs. <code>jj</code> speculatively merges overlapping edits with conflicts intact for a synthesizer agent or human to resolve, while <code>iroh-blobs</code> syncs artifacts P2P by BLAKE3 hash.</p>
           </div>
 
           <div class="cap-card">
             <span class="cap-num">04 &middot; ELASTIC FLEETS</span>
             <h3>Zero-Admin Ephemeral Compute</h3>
-            <p>An on-demand cloud VM boots with a short-lived forge-signed capability cert, joins your private <code>iroh-gossip</code> topic, advertises its Rex and <code>jj</code> endpoints, streams <code>OSC 7501</code> status into your inbox, pushes signed commits back, and terminates—never touching <code>herdr machine add</code>, SSH keys, or a VPN admin console.</p>
+            <p>Spot VMs boot with a short-lived forge-signed capability cert, join <code>iroh-gossip</code>, stream <code>OSC 7501</code> status into your inbox, push signed <code>jj</code> commits back, and terminate—never touching <code>authorized_keys</code> or a VPN admin console.</p>
           </div>
 
           <div class="cap-card">
             <span class="cap-num">05 &middot; VERIFIABILITY</span>
             <h3>Cryptographic Agent Provenance</h3>
-            <p>With Ed25519 keys delegated from a human root identity to each agent session, every <code>jj</code> commit cryptographically binds together the authorizing human, the sandbox host, and the BLAKE3 hash of the full Rex prompt and terminal transcript that produced the code.</p>
+            <p>Delegated Ed25519 sub-keys link every agent-authored commit to the authorizing human, the sandbox host, and the BLAKE3 hash of the full Rex transcript—turning SOX compliance and PR triage into native platform features.</p>
           </div>
 
           <div class="cap-card">
             <span class="cap-num">06 &middot; RESILIENCE</span>
             <h3>Local-First Multiplayer Development</h3>
-            <p>With cached short-lived capability certs, <code>jj</code>’s CRDT-like operation log, and direct LAN/WAN Iroh connections, two engineers on the same Wi-Fi—or a developer’s laptop and home box over flaky travel internet—keep syncing changes and sharing live Rex panes even if the central forge goes down.</p>
+            <p>With cached short-lived certs, <code>jj</code>’s CRDT-like operation log, and direct LAN/WAN Iroh QUIC, teammates keep syncing code and sharing live terminal panes even when disconnected from the central forge.</p>
           </div>
         </div>
       </section>
 
+      <section id="s6">
+        <h2><span class="sec-num">Section VI</span>Market Opportunity, Security &amp; Engineering Reality</h2>
+        <p><strong>Why this is a category-creating wedge:</strong> Existing identity stacks (Google/Okta, Tailscale, Infisical) only model <em>humans</em> and <em>static machines</em>. Only the code host sits at the junction of the human org chart, the live work graph, and the execution fabric—putting it in position to sell the <strong>CISO/SOX enterprise wedge</strong>, consolidate a five-tool dev-infra stack with BYO-compute economics, and serve as the <strong>universal trust broker</strong> between human IdPs and enterprise vaults like Infisical.</p>
+        <p><strong>Why security cannot be an afterthought:</strong> Naive persistent self-hosted runners actually make CI supply-chain attacks (<code>tj-actions</code>, Shai-Hulud) <em>worse</em>. Pairing throwaway Btrfs CoW overlays with <strong>disposable offline MicroVMs</strong>, one-way cache flow, and externalized release signing flips BYO-compute into a stronger defense than GitHub Actions or third-party cloud runners.</p>
+
+        <a class="deep-dive-link" href="./supply-chain-and-ci.html">
+          <span><strong>Deep Dive 02:</strong> Supply-chain defense against Shai-Hulud &amp; <code>tj-actions</code>, third-party GitHub runners, and npm’s structural limits.</span>
+          <span>Read Supply-Chain &amp; CI &rarr;</span>
+        </a>
+
+        <h3>Four Engineering Sharp Edges to Plan Around</h3>
+        <ol>
+          <li><strong><code>jj workspace</code> + Btrfs CoW wrapper:</strong> Stock <code>jj workspace add</code> expects an empty directory, requiring a thin workspace daemon to snapshot subvolumes, wire <code>.jj</code> metadata, and automate <code>jj workspace update-stale</code>.</li>
+          <li><strong>Token lifetimes vs. offline autonomy:</strong> Pair short-lived auto-renewed capability certs with a signed revocation list replicated via <code>iroh-docs</code>.</li>
+          <li><strong>Btrfs lifecycle hygiene:</strong> Enforce TTL garbage collection of abandoned sandboxes, subvolume quotas, and scheduled metadata balancing under heavy CoW churn.</li>
+          <li><strong>Pragmatic interop:</strong> Maintain a Git-compatible backend shim, offer optional SSH and Tailscale transports for legacy networks and strict CISO L3 mandates, and keep SSH for universal break-glass access to third-party servers.</li>
+        </ol>
+      </section>
+
       <section id="s7">
-        <h2><span class="sec-num">Section VII</span>Supply-Chain Security: The Double-Edged Sword of BYO-Compute</h2>
-        <p>Moving execution off centralized cloud CI and onto Bring-Your-Own-Compute immediately raises a hard security question, especially after the 2025–2026 wave of GitHub Actions supply-chain attacks—including <code>tj-actions/changed-files</code> (CVE-2025-30066), which dumped runner memory and secrets into public workflow logs; the self-replicating <strong>Shai-Hulud</strong> npm/CI worm harvesting cloud and GitHub tokens; <strong>GhostAction</strong>; and recurring <code>pull_request_target</code> (“pwn request”) hijacks.</p>
-        <p>The honest answer is that <strong>naive BYO-compute makes CI supply-chain attacks strictly worse</strong>, while <strong>sandboxed CoW + Iroh BYO-compute fixes the exact architectural flaws that made those attacks work</strong>.</p>
-
-        <div class="callout amber">
-          <span class="callout-label">Why Naive Self-Hosted Runners Amplify Blast Radius</span>
-          <p>GitHub-hosted runners have one vital safety property: every job runs inside a disposable VM destroyed on exit. Traditional self-hosted runners persist across jobs and sit inside private LANs or VPCs. When a poisoned dependency or untrusted PR executes there, a single secret leak escalates into <strong>cross-job persistence</strong> (harvesting credentials from later production deploys), <strong>lateral movement</strong> into internal databases and NAS/SSH assets, and <strong>warm-cache poisoning</strong> if mutable build directories are shared between untrusted PRs and trusted releases.</p>
-        </div>
-
-        <p>Historically, teams accepted persistent self-hosted runners only because booting clean VMs and reinstalling dependencies on every job was painfully slow. Uniting <strong>Btrfs CoW snapshots</strong>, <strong>lightweight MicroVMs</strong>, and <strong>Iroh’s capability model</strong> breaks that trade-off and closes five vectors behind recent GitHub CI compromises:</p>
-        <ol>
-          <li><strong>Offline-by-default builds (neutralizing exfiltration and worms):</strong> GitHub-hosted runners ship with open outbound internet access, letting payloads like Shai-Hulud phone home to webhooks or public repos effortlessly. When dependencies and toolchains are pre-populated in a read-only warm Btrfs subvolume and fetched via BLAKE3-verified <code>iroh-blobs</code>, the test/build MicroVM needs <strong>zero default internet route</strong>—its only egress is an Iroh stream carrying verified blobs and Rex PTY output.</li>
-          <li><strong>Instant ephemerality with one-way cache flow:</strong> Each job boots a disposable MicroVM (e.g., Firecracker or Cloud Hypervisor) over a millisecond-fast writable CoW overlay cloned from a read-only base subvolume, then destroys the overlay on exit. Only verified <code>main</code> builds can ever refresh the read-only base; untrusted PRs can read from it via CoW but can never write back or persist across jobs.</li>
-          <li><strong>No ambient secrets in runner memory:</strong> Attacks like <code>tj-actions</code> thrived because GitHub places workflow secrets and a broad <code>GITHUB_TOKEN</code> inside the same VM memory space where untrusted build steps execute. In a capability-scoped Iroh mesh, the build sandbox receives <strong>no raw cloud or publish credentials</strong>; it produces content-addressed output blobs whose BLAKE3 hashes are verified and signed by a separate trusted peer (or a physical YubiKey/HSM on the owner’s host) completely outside the build’s memory space.</li>
-          <li><strong>Content-addressed pipelines instead of mutable tags:</strong> Both <code>tj-actions</code> and <code>reviewdog</code> exploited floating Git tags (<code>uses: org/action@v4</code>) fetched dynamically at runtime. Baking pinned Nix/OCI toolchains into warm CoW bases and addressing inputs by BLAKE3 hash removes mutable third-party action graphs from CI altogether.</li>
-          <li><strong>Host-side observability outside the guest kernel:</strong> On GitHub-hosted CI, runtime defenses must run inside the same VM as the attacker. On BYO-compute, you control the host kernel beneath the MicroVM—enabling tamper-resistant host eBPF monitoring (Tetragon/Falco), strict egress policy, and hardware-backed release signing.</li>
-        </ol>
-
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>CI Execution Model</th>
-                <th>Ephemerality</th>
-                <th>Egress Control</th>
-                <th>Secret Exposure</th>
-                <th>Lateral Risk</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><strong>GitHub-Hosted CI</strong></td>
-                <td><span class="badge badge-yes">High</span> Fresh VM per job</td>
-                <td><span class="badge badge-partial">Weak</span> Open internet default</td>
-                <td><span class="badge badge-no">High</span> In-VM env/memory + mutable tags</td>
-                <td><span class="badge badge-yes">Low</span> Isolated cloud VM</td>
-              </tr>
-              <tr>
-                <td><strong>Naive BYO-Compute</strong><br /><span style="color:var(--text-faint)">Persistent self-hosted runner</span></td>
-                <td><span class="badge badge-no">Poor</span> Reused host state</td>
-                <td><span class="badge badge-partial">Often weak</span></td>
-                <td><span class="badge badge-no">Critical</span> Cross-job harvesting</td>
-                <td><span class="badge badge-no">Critical</span> LAN / VPC access</td>
-              </tr>
-              <tr>
-                <td><strong>CoW + MicroVM + Iroh</strong><br /><span style="color:var(--text-faint)">Post-SSH Forge sandbox</span></td>
-                <td><span class="badge badge-yes">High</span> Throwaway CoW overlay</td>
-                <td><span class="badge badge-yes">Strict</span> Offline build + ALPN-only</td>
-                <td><span class="badge badge-yes">Low</span> Externalized proxy / HSM</td>
-                <td><span class="badge badge-yes">Low</span> Host-enforced MicroVM</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <h3>Breaking the Open-Source Worm Loop—and Its Honest Limits</h3>
-        <p>Combining human-rooted delegated identity with isolated CoW MicroVMs directly disrupts the self-replicating engine behind npm supply-chain worms like <strong>Shai-Hulud</strong>. Those worms spread because maintainer laptops and CI runners store ambient, reusable publish tokens (<code>~/.npmrc</code>, global PATs) alongside untrusted <code>postinstall</code> scripts, letting one poisoned dependency silently republish dozens of unrelated packages. When workspaces hold only short-lived, task-scoped delegations—and publishing requires <em>both</em> an offline reproducible <strong>BLAKE3 artifact hash</strong> and an explicit hardware-attested human (or <strong>M-of-N maintainer quorum</strong>) signature—it also closes a real gap in today’s npm OIDC “Trusted Publishing,” which still trusts the CI runner itself and can be subverted if a workflow is hijacked mid-run.</p>
-        <p>At the same time, architectural honesty requires noting what delegated identity <strong>does not</strong> cure on its own: it cannot stop a legitimately authorized or long-con insider from intentionally signing malicious code (the <code>xz-utils</code> or bought-maintainer problem, where M-of-N quorums and non-repudiable audit logs are the realistic defense); it does not stop a malicious runtime payload that already made it into a package registry from attacking end-user applications (which still requires disabling lifecycle scripts, hash-pinned lockfiles, and runtime sandboxing); and its full open-source impact depends on registries like npm, PyPI, and crates.io retiring legacy static publish tokens in favor of artifact-hash-pinned, human-delegated attestations.</p>
+        <h2><span class="sec-num">Section VII</span>Conclusion: From Static Archives to Live Execution Fabrics</h2>
+        <p>GitHub defined two decades of software collaboration by perfecting asynchronous workflows around static text patches moved over SSH and HTTPS. Software engineering is now multi-machine, concurrent, and heavily agentic—yet our platforms still treat running environments, terminal state, build caches, social authority, and version history as strangers living in separate silos.</p>
+        <p>Unbundling SSH with <strong>Iroh</strong> and <strong>Rex</strong>, grounding workspaces in <strong>Btrfs copy-on-write</strong> and <strong>Jujutsu</strong>, and letting the <strong>code forge itself own human-rooted delegation and social authority</strong> removes those silos at the root. The fundamental unit of a code host stops being a dead diff and becomes a <strong>cryptographically verifiable, instantly forkable, live workspace</strong>.</p>
       </section>
 
-      <section id="s8">
-        <h2><span class="sec-num">Section VIII</span>The Missing Identity Primitive &amp; The Market Opportunity</h2>
-        <p>Stepping back from individual protocols, the clearest way to see the strategic opening here is to look at a structural blind spot shared by every major identity and access vendor today—<strong>Google/Okta</strong>, <strong>Tailscale</strong>, and <strong>Infisical</strong> alike.</p>
-        <p>Enterprise identity infrastructure built over the last twenty years only has <strong>two boxes</strong>, and autonomous coding agents break both of them:</p>
-        <ul>
-          <li><strong>Box 1: Humans (Google Workspace, Okta, GitHub SSO).</strong> These systems answer <em>“Who is this person?”</em>—Alice, Staff Engineer in Payments. Their authority is broad and personal. Handing Alice’s token to an agent gives disposable software all of Alice’s privileges across every repository, and leaves audit logs unable to distinguish Alice from five hundred agents she spawned before lunch.</li>
-          <li><strong>Box 2: Static Machines &amp; Services (Tailscale nodes, Infisical Machine Identities, SSH certificates, AWS IAM roles).</strong> These systems answer <em>“Which host or workload is calling?”</em>—<code>build-box-3</code> or <code>ci-runner</code>. They erase both the accountable human and the specific task. When twenty engineers run five hundred agents across shared runners, compliance logs only record that a generic machine identity acted; conversely, registering a fresh machine identity for every ephemeral agent collapses under thousands of daily forks.</li>
-        </ul>
-
-        <div class="callout">
-          <span class="callout-label">The Missing Third Primitive</span>
-          <p>None of those incumbents natively issue <strong>human-rooted, task-scoped delegation</strong>—a short-lived cryptographic chain binding <em>Accountable Human</em> (Alice) &rarr; <em>Specific Work Object</em> (<code>acme/payments</code> PR #412) &rarr; <em>Bounded Constraints</em> (write to this change only, read-only staging DB, 20-minute TTL) &rarr; <em>Disposable Software</em> (Agent fork #37 of 1,000). Google and Okta know who Alice is, not what PR #412 is; Tailscale knows which machine sent a packet, not which of fifty agents on it is acting; Infisical knows which secret is requested, not the live review workflow that justifies granting it right now.</p>
-        </div>
-
-        <p><strong>Only the code host sits at the exact junction of all three contexts required to mint that chain:</strong> the human org chart (SSO, teams, code owners, PR approvers), the live work graph (repositories, <code>jj</code> changes, PRs, CI gates), and the execution fabric (sandboxes, BYO-compute peers, live Rex sessions). That unique vantage point creates three distinct market opportunities:</p>
-
-        <ol>
-          <li><strong>The CISO &amp; SOX Enterprise Wedge:</strong> Regulated enterprises in finance, healthcare, and large-scale SaaS want the velocity of parallel coding agents, yet security teams cannot approve agents running on personal developer tokens or anonymous shared bot accounts. A forge that binds every commit, sandbox run, and external secret request to a cryptographically provable, instantly revocable human delegation chain sells simultaneously to the VP of Engineering and the CISO.</li>
-          <li><strong>Consolidating a Five-Tool Dev-Infra Stack (With BYO-Compute Economics):</strong> Teams orchestrating parallel agents today stitch together GitHub, metered cloud CI/devboxes, Tailscale or Teleport, agent multiplexers, and runtime CI security add-ons. A post-SSH forge collapses that sprawl into one coherent fabric while letting organizations run heavy builds and agent swarms safely on their own hardware—slashing cloud CI and devbox spend.</li>
-          <li><strong>Becoming the Universal Trust Broker for Software Agents:</strong> Just as GitHub Actions OIDC became the standard way CI proves repository identity to AWS, a forge’s human-delegated capability tokens can become the standard credential accepted by <em>every</em> downstream enterprise system—Infisical, AWS/GCP, staging databases, Jira/Linear, and deployment pipelines. Rather than competing head-on with Okta or Infisical, the code host becomes the indispensable bridge between human identity providers and enterprise infrastructure for all delegated software work.</li>
-        </ol>
-      </section>
-
-      <section id="s9">
-        <h2><span class="sec-num">Section IX</span>Engineering Reality: The Sharp Edges to Solve</h2>
-        <p>A credible architecture has to be as clear about its friction points as its upside. Building this platform requires deliberate engineering around four real constraints:</p>
-        <ol>
-          <li><strong><code>jj workspace</code> and Btrfs CoW integration:</strong> Out of the box, <code>jj workspace add</code> expects an empty target directory and will not automatically clone untracked build trees. The forge’s workspace daemon needs a thin orchestrator that creates the Btrfs subvolume snapshot (or reflink copy), reconciles <code>.jj</code> workspace linkage cleanly, and handles <code>jj workspace update-stale</code> automatically when sibling workspaces rewrite shared ancestors.</li>
-          <li><strong>Token lifetimes vs. offline autonomy:</strong> Replacing a VPN’s centralized instant revocation with forge-minted capability certificates creates a classic security trade-off. Short-lived tokens (minutes to an hour) keep offboarding crisp, while offline LAN work wants longer validity. Combining short-lived auto-renewed certs with a lightweight signed revocation list replicated via <code>iroh-docs</code> bridges both worlds cleanly.</li>
-          <li><strong>Copy-on-write filesystem hygiene:</strong> Creating dozens of agent subvolumes per hour across build-heavy trees puts real pressure on Btrfs metadata and space reclamation. The host agent needs strict snapshot lifecycle policies—TTL-based garbage collection of abandoned sandboxes, explicit subvolume quotas, and scheduled metadata balancing—so CoW fragmentation never quietly degrades disk performance.</li>
-          <li><strong>Pragmatic backward compatibility (Git and optional Tailscale):</strong> No new forge succeeds by breaking every existing tool on day one. Keeping <code>jj</code> backed by a Git-compatible store with a standard HTTPS/Git shim preserves IDE and CI interop. Likewise, keeping <strong>Tailscale as an optional enterprise transport</strong> satisfies two niches outside a forge’s scope: blanket Layer-3 access to non-forge infrastructure (staging databases, internal admin panels, Kubernetes APIs) and strict CISO policies mandating that all internal build traffic traverse a corporate VPN.</li>
-        </ol>
-
-        <div class="callout amber">
-          <span class="callout-label">One Irreplaceable Property of SSH</span>
-          <p>Even in a post-SSH forge, SSH retains one unmatched strength: <strong>universal ubiquity</strong>. Every bare-metal rescue console, network switch, and fresh third-party VM speaks SSH out of the box. Iroh + Rex makes <code>sshd</code> obsolete on the fleet and code infrastructure you control—not for ad-hoc break-glass access to the rest of the internet.</p>
-        </div>
-      </section>
-
-      <section id="s10">
-        <h2><span class="sec-num">Section X</span>Conclusion: From Static Archives to Live Execution Fabrics</h2>
-        <p>GitHub defined two decades of software collaboration by perfecting asynchronous workflows around static text patches moved over SSH and HTTPS. That abstraction matched an era when one developer edited one branch on one machine and handed a finished diff to another human to read.</p>
-        <p>That era is ending. Software engineering is becoming multi-machine, heavily concurrent, and deeply agentic—yet our core platforms still treat running environments, terminal state, build artifacts, and version history as strangers living in separate silos. Unbundling SSH with <strong>Iroh</strong> and <strong>Rex</strong>, grounding workspaces in <strong>Btrfs copy-on-write</strong> and <strong>Jujutsu</strong>, and letting the <strong>code forge itself serve as the capability-based control plane</strong> removes those silos at the root.</p>
-        <p>The result is not merely a faster Git host or a tidier replacement for <code>ssh + tmux + Tailscale</code>. It is a new primitive for collaborative engineering: a forge whose fundamental unit is no longer a dead diff, but a <strong>cryptographically verifiable, instantly forkable, live workspace</strong>.</p>
-      </section>
+      <nav class="page-nav" aria-label="Companion pages">
+        <a href="./scale-and-skeptics.html">
+          <span class="page-nav-dir">Deep Dive 03</span>
+          <span class="page-nav-title">Scale, Scion &amp; Skeptics</span>
+        </a>
+        <a class="next" href="./identity-and-social-graph.html">
+          <span class="page-nav-dir">Next: Deep Dive 01 &rarr;</span>
+          <span class="page-nav-title">Identity, Delegated Authority &amp; The Social Graph</span>
+        </a>
+      </nav>
 
       <footer>
         <span>Published via GitHub Pages &middot; Anwer Khan</span>
-        <span><a href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">View source &amp; Markdown edition on GitHub</a></span>
+        <span><a href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">View source &amp; Markdown index on GitHub</a></span>
       </footer>
     </article>
   </div>
 
-  <script>
-    (function () {
-      const root = document.documentElement;
-      const toggle = document.getElementById('themeToggle');
-      const saved = localStorage.getItem('essay-theme');
-      if (saved === 'dark' || saved === 'light') {
-        root.setAttribute('data-theme', saved);
-      }
-
-      function currentTheme() {
-        const attr = root.getAttribute('data-theme');
-        if (attr) return attr;
-        return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      }
-
-      function syncButton() {
-        const mode = currentTheme();
-        toggle.textContent = mode === 'dark' ? 'Light mode' : 'Dark mode';
-      }
-
-      syncButton();
-      toggle.addEventListener('click', function () {
-        const next = currentTheme() === 'dark' ? 'light' : 'dark';
-        root.setAttribute('data-theme', next);
-        localStorage.setItem('essay-theme', next);
-        syncButton();
-      });
-
-      // Progress bar & active ToC highlight
-      const progress = document.getElementById('progressBar');
-      const sections = Array.from(document.querySelectorAll('article section[id]'));
-      const tocLinks = Array.from(document.querySelectorAll('.toc a'));
-
-      function onScroll() {
-        const scrollTop = window.scrollY || document.documentElement.scrollTop;
-        const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
-        const pct = maxScroll > 0 ? Math.min(100, Math.max(0, (scrollTop / maxScroll) * 100)) : 0;
-        progress.style.width = pct + '%';
-
-        let activeId = sections[0] ? sections[0].id : '';
-        for (const sec of sections) {
-          const rect = sec.getBoundingClientRect();
-          if (rect.top <= 130) activeId = sec.id;
-        }
-        for (const link of tocLinks) {
-          link.classList.toggle('active', link.getAttribute('href') === '#' + activeId);
-        }
-      }
-
-      window.addEventListener('scroll', onScroll, { passive: true });
-      onScroll();
-    })();
-  </script>
+  <script src="./site.js"></script>
 </body>
 </html>

@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Identity, Delegated Authority &amp; The Social Graph — The Post-SSH Forge</title>
+  <meta name="description" content="Deep Dive 01: The two-box identity gap in Google/Okta, Tailscale, and Infisical; human-rooted delegation chains; Lauren Tan’s multiplayer social cues; automated PR triage; and the market opportunity." />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="progress-bar" id="progressBar" aria-hidden="true"></div>
+
+  <nav class="topbar" aria-label="Primary">
+    <div class="topbar-inner">
+      <a class="brand" href="./index.html">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>The Post-SSH Forge</span>
+      </a>
+      <div class="nav-links">
+        <a class="topbar-link" href="./index.html">Overview</a>
+        <a class="topbar-link current" href="./identity-and-social-graph.html">Identity &amp; Social Graph</a>
+        <a class="topbar-link" href="./supply-chain-and-ci.html">Supply-Chain &amp; CI</a>
+        <a class="topbar-link" href="./scale-and-skeptics.html">Scale &amp; Skeptics</a>
+      </div>
+      <div class="topbar-actions">
+        <a class="topbar-link" href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">GitHub</a>
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle color theme">Theme</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="page-grid" id="top">
+    <aside class="toc" aria-label="Table of contents">
+      <p class="toc-title">On This Page</p>
+      <ol>
+        <li><a href="#two-boxes">1. The Two-Box Identity Gap</a></li>
+        <li><a href="#hostetler">2. Human-Rooted Delegation</a></li>
+        <li><a href="#infisical">3. Infisical &amp; Enterprise Vaults</a></li>
+        <li><a href="#social-graph">4. Org Charts &amp; Social Cues</a></li>
+        <li><a href="#pr-triage">5. PR Triage &amp; Hard Guardrails</a></li>
+        <li><a href="#market">6. The Market Opportunity</a></li>
+      </ol>
+      <hr class="toc-divider" />
+      <p class="toc-title">Other Pages</p>
+      <ul class="toc-companion">
+        <li><a href="./index.html">&larr; Main Overview Essay</a></li>
+        <li><a href="./supply-chain-and-ci.html">Supply-Chain Security &amp; npm &rarr;</a></li>
+        <li><a href="./scale-and-skeptics.html">Scion, APFS CoW &amp; Skeptics &rarr;</a></li>
+      </ul>
+    </aside>
+
+    <article>
+      <header>
+        <p class="breadcrumb"><a href="./index.html">The Post-SSH Forge</a> / Deep Dive 01</p>
+        <p class="kicker">Deep Dive 01 &middot; Governance, Attribution &amp; Multiplayer Agents</p>
+        <h1>Identity, Delegated Authority &amp; The Social Graph</h1>
+        <p class="subtitle">Why existing identity providers miss agent-scale software work, how human-rooted delegation chains and enterprise vaults compose, and how a forge’s org chart and social graph fix multiplayer agent blindness and PR triage.</p>
+        <div class="meta">
+          <span>By Anwer Khan</span>
+          <span>&middot;</span>
+          <span>December 2026</span>
+          <span>&middot;</span>
+          <span>8 min read</span>
+        </div>
+        <div class="meta-tags">
+          <span class="tag">delegated-auth</span>
+          <span class="tag">infisical</span>
+          <span class="tag">sox-controls</span>
+          <span class="tag">social-graph</span>
+          <span class="tag">pr-triage</span>
+        </div>
+      </header>
+
+      <section id="two-boxes">
+        <h2><span class="sec-num">Part 1</span>The Two-Box Identity Gap in Google/Okta, Tailscale, and Infisical</h2>
+        <p>Every major identity and access stack built over the last twenty years only provides <strong>two boxes</strong>—and autonomous coding agents break both of them:</p>
+        <ul>
+          <li><strong>Box 1: Humans (Google Workspace, Okta, GitHub SSO).</strong> Answers <em>“Who is this person?”</em>—Alice, Staff Engineer in Payments. Authority is broad and personal. Handing Alice’s token to an agent gives disposable software all of Alice’s privileges across every repo and blurs human actions with 500 agents spawned before lunch.</li>
+          <li><strong>Box 2: Static Machines &amp; Services (Tailscale nodes, Infisical Machine Identities, SSH certificates, AWS IAM roles).</strong> Answers <em>“Which host or workload is calling?”</em>—<code>build-box-3</code> or <code>ci-runner</code>. It erases both the accountable human and the specific task. When 20 engineers run 500 agents across shared runners, audit logs only say a generic machine acted; conversely, creating a fresh machine identity for every ephemeral agent collapses under thousands of daily forks.</li>
+        </ul>
+
+        <div class="callout">
+          <span class="callout-label">The Missing Third Primitive</span>
+          <p>None of those incumbents natively issue <strong>human-rooted, task-scoped delegation</strong>: a short-lived cryptographic chain binding <em>Accountable Human</em> (Alice) &rarr; <em>Specific Work Object</em> (<code>acme/payments</code> PR #412) &rarr; <em>Bounded Constraints</em> (write to this branch only, read-only staging DB, 20-minute TTL) &rarr; <em>Disposable Software</em> (Agent fork #37 of 1,000). Google/Okta doesn’t know PR #412; Tailscale only knows the host; Infisical only knows the secret being requested.</p>
+        </div>
+
+        <p>In fact, “identity” inside a next-generation code host spans <strong>three distinct layers</strong> that must work together without blurring into one another: <strong>(1) Transport Identity</strong> (Iroh Ed25519 keys on the wire), <strong>(2) Hard Authorization &amp; Delegation</strong> (SOX-auditable permissions rooted in accountable humans), and <strong>(3) Epistemic &amp; Social Authority</strong> (whose judgment, domain expertise, and PRs should carry weight in multiplayer collaboration).</p>
+      </section>
+
+      <section id="hostetler">
+        <h2><span class="sec-num">Part 2</span>Humans Are the Unit of Management—Not Machines or Bot Accounts</h2>
+        <p>Inside a five-person startup, SSH’s machine-bound identity (<code>alice@build01</code>) feels adequate because everyone knows all five engineers and all three servers personally. At scale, machine identity breaks—and the popular “X for Agents” instinct of putting AI agents onto the org chart as independent “employees” with their own bot accounts breaks for the exact same reason. As Mike Hostetler articulated in a December 2026 thread on governing software agents:</p>
+
+        <aside class="x-thread" aria-label="Embedded X thread by Mike Hostetler">
+          <div class="x-thread-header">
+            <a class="x-author" href="https://x.com/mikehostetler/status/2132191408228294662" target="_blank" rel="noopener">
+              <div class="x-avatar" aria-hidden="true">MH</div>
+              <div class="x-author-meta">
+                <span class="x-name">Mike Hostetler // Actors &amp; Agents on the BEAM</span>
+                <span class="x-handle">@mikehostetler &middot; Dec 13, 2026</span>
+              </div>
+            </a>
+            <a href="https://x.com/mikehostetler/status/2132191408228294662" target="_blank" rel="noopener" aria-label="Open original thread on X">
+              <svg class="x-logo" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+              </svg>
+            </a>
+          </div>
+          <div class="x-posts">
+            <div class="x-post">
+              <div class="x-post-rail">
+                <span class="x-post-num">1</span>
+                <span class="x-post-line"></span>
+              </div>
+              <div class="x-post-body">
+                <p><strong>Stop putting humans and agents on the same playing field.</strong></p>
+                <p>Business friends, those far from agents, pitch me on “X for Agents” regularly. They all make the same assumption: An “Agent” is an independent participant and must be managed just like hiring an employee. Wrong.</p>
+              </div>
+            </div>
+            <div class="x-post">
+              <div class="x-post-rail">
+                <span class="x-post-num">2</span>
+                <span class="x-post-line"></span>
+              </div>
+              <div class="x-post-body">
+                <p>The fundamental mistake is assuming an agent is a bounded unit of management.</p>
+                <p>I can create an agent, modify it 100 times, fork it into 1,000 concurrent instances and discard them all before lunch. What exactly are you managing?</p>
+              </div>
+            </div>
+            <div class="x-post">
+              <div class="x-post-rail">
+                <span class="x-post-num">3</span>
+                <span class="x-post-line"></span>
+              </div>
+              <div class="x-post-body">
+                <p><strong>Humans are the unit of management. Agents are a means of executing delegated work.</strong></p>
+                <p>A human should be accountable for what an agent is authorized to do, under what conditions, and with what consequences. Think SOX controls.</p>
+              </div>
+            </div>
+            <div class="x-post">
+              <div class="x-post-rail">
+                <span class="x-post-num">4</span>
+                <span class="x-post-line"></span>
+              </div>
+              <div class="x-post-body">
+                <p>Give me an org chart of accountable humans and a map of the authority they’ve delegated to software.</p>
+                <p>That’s something I can govern, audit, measure and manage risk against. Why does the agent need a seat on the org chart?</p>
+              </div>
+            </div>
+          </div>
+          <div class="x-thread-footer">
+            <span>Lineage &amp; Governance Framing &middot; Thread (1–4)</span>
+            <a class="x-thread-link" href="https://x.com/mikehostetler/status/2132191408228294662" target="_blank" rel="noopener">Read original thread on X &rarr;</a>
+          </div>
+        </aside>
+
+        <p>A Post-SSH Forge turns that principle directly into wire-level cryptography:</p>
+        <pre><code>Accountable Human (SSO / Root Ed25519)
+  &rarr; Bounded Task Capability (acme/api PR #412, 30m TTL, no prod secrets)
+    &rarr; 1..N Ephemeral Agent Keys (Iroh EndpointId)</code></pre>
+        <p>Forking an agent 1,000 times before lunch creates zero org-chart bloat, zero <code>authorized_keys</code> churn, and zero VPN node sprawl—because every commit, BLAKE3 blob, and Rex transcript traces back to the single accountable human and the exact scope they delegated. Revoking that delegation or offboarding the human cuts off all 1,000 ephemeral instances simultaneously.</p>
+      </section>
+
+      <section id="infisical">
+        <h2><span class="sec-num">Part 3</span>Where Enterprise Secrets Vaults &amp; SSH CAs (Like Infisical) Fit</h2>
+        <p>Platforms such as <strong>Infisical</strong> (alongside HashiCorp Vault, Smallstep, and Teleport) already eliminate static SSH keys using short-lived SSH certificates, manage <em>Machine Identities</em>, and proxy external credentials to AI workloads via components like Infisical’s <em>Agent Vault</em>.</p>
+        <p><strong>A Post-SSH Forge displaces Infisical’s SSH CA for developer workspaces, but does <em>not</em> displace Infisical as an enterprise secrets vault.</strong> Holding production Stripe keys, live database passwords, and cloud root IAM secrets inside a code host would violate separation of duties. Instead, the two systems compose cleanly:</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Concern</th>
+                <th>Post-SSH Forge (Capability CA)</th>
+                <th>Infisical / Enterprise Vault</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Repos, <code>jj</code> trees, Btrfs sandboxes, Rex panes, BYO hosts</strong></td>
+                <td><span class="badge badge-yes">Owned</span> Scoped Iroh capability certs (<strong>displaces SSH CA here</strong>)</td>
+                <td><span class="badge badge-no">Not needed</span></td>
+              </tr>
+              <tr>
+                <td><strong>Ephemeral agent forking &amp; attribution</strong></td>
+                <td><span class="badge badge-yes">Owned</span> Human-rooted delegation (<code>Alice &rarr; PR #412 &rarr; 1..N keys</code>)</td>
+                <td><span class="badge badge-partial">Avoids sprawl</span> No per-agent Machine Identities</td>
+              </tr>
+              <tr>
+                <td><strong>Production &amp; third-party secrets</strong> (DBs, cloud IAM, SaaS)</td>
+                <td><span class="badge badge-no">Never stored</span> Kept out of forge &amp; build MicroVMs</td>
+                <td><span class="badge badge-yes">Owned</span> Master vault, rotation, compliance</td>
+              </tr>
+              <tr>
+                <td><strong>External API proxying for agents</strong> (staging DB, Jira)</td>
+                <td><span class="badge badge-partial">Asserts identity</span> Mints signed human-delegated claim</td>
+                <td><span class="badge badge-yes">Owned</span> <em>Agent Vault</em> proxies secrets outside MicroVM</td>
+              </tr>
+              <tr>
+                <td><strong>Non-forge legacy infrastructure</strong> (bastions, switches, prod PAM)</td>
+                <td><span class="badge badge-no">Out of scope</span></td>
+                <td><span class="badge badge-yes">Owned</span> Short-lived SSH CA &amp; PAM</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>This fills the exact gap Infisical leaves open: instead of authenticating with a generic <code>agent-runner</code> Machine Identity, the forge passes a cryptographically verified human-delegated claim (<em>“SSO-verified Alice delegated read-only staging DB access to PR #412 for 20 minutes”</em>) to Infisical. Infisical verifies enterprise policy, logs <strong>Alice</strong> in the SOX audit trail, and injects credentials outside the untrusted agent MicroVM.</p>
+      </section>
+
+      <section id="social-graph">
+        <h2><span class="sec-num">Part 4</span>Expanding Identity Into a Dual Authority Graph: Solving Multiplayer Agent Blindness</h2>
+        <p>Hard authorization tells an agent what it is <em>permitted</em> to touch. In multiplayer engineering—when bots collaborate in group threads or negotiate across teams—a second identity problem emerges: <strong>whose input should carry epistemic weight?</strong></p>
+
+        <aside class="x-thread" aria-label="Interview lineage from Lauren Tan on multiplayer agent identity">
+          <div class="x-thread-header">
+            <a class="x-author" href="https://www.youtube.com/watch?v=wyM8cSv85hk" target="_blank" rel="noopener">
+              <div class="x-avatar amber" aria-hidden="true">LT</div>
+              <div class="x-author-meta">
+                <span class="x-name">Lauren Tan (@poteto)</span>
+                <span class="x-handle">Latent Space (Dec 4, 2026) &amp; YC Lightcone (Nov 14, 2026)</span>
+              </div>
+            </a>
+            <a class="x-thread-link" href="https://www.youtube.com/watch?v=wyM8cSv85hk" target="_blank" rel="noopener">Watch &rarr;</a>
+          </div>
+          <div class="x-posts">
+            <div class="x-post">
+              <div class="x-post-rail">
+                <span class="x-post-num">1</span>
+                <span class="x-post-line"></span>
+              </div>
+              <div class="x-post-body">
+                <p><strong>Models are currently bad at identity in multiplayer settings.</strong> In group threads, an agent cannot reliably tell who is speaking or read social cues—weighting the Head of Product differently from an intern walking past or someone talking nonsense. For now, the harness has to compensate.</p>
+              </div>
+            </div>
+            <div class="x-post">
+              <div class="x-post-rail">
+                <span class="x-post-num">2</span>
+                <span class="x-post-line"></span>
+              </div>
+              <div class="x-post-body">
+                <p><strong>Bot-to-bot collaboration still struggles without social awareness.</strong> Telling an agent <em>“go chat with Ian’s bot, figure this out, and come back with a PR”</em> feels like onboarding an employee with zero EQ—the bot doesn’t know who the true domain expert is, whose word to follow, or who holds decision authority.</p>
+              </div>
+            </div>
+          </div>
+          <div class="x-thread-footer">
+            <span>Primary Sources: <a class="x-thread-link" href="https://www.youtube.com/watch?v=wyM8cSv85hk" target="_blank" rel="noopener">Latent Space (00:32:38–00:34:28)</a> &middot; <a class="x-thread-link" href="https://www.youtube.com/watch?v=y1-9yeYLJUo" target="_blank" rel="noopener">YC Lightcone: The Rise of AI Coworkers</a></span>
+          </div>
+        </aside>
+
+        <p>In flat chat tools like Slack, solving this is brittle because chat messages have no structured, verifiable graph of ownership. Inside a Post-SSH Forge, the platform naturally builds a <strong>Dual Authority Graph</strong>:</p>
+        <ul>
+          <li><strong>Formal Authority (Declared):</strong> Org chart and reporting lines (synced from SSO/HRIS), explicit <code>CODEOWNERS</code>, module stewards, security approvers, and declared product roles.</li>
+          <li><strong>Inferred Epistemic Authority (Social Network Analysis):</strong> Formal org charts go stale and routinely miss who <em>actually</em> owns a subsystem. Because the forge owns the <code>jj</code> history, code-review graph, and merge outcomes, it can compute a <strong>subsystem-scoped authority score</strong> (EigenTrust / PageRank seeded by core maintainers) per <code>(human, path)</code> pair—reflecting whose reviews catch real bugs, whose commits survive without reverts, and whose delegated agents land clean work.</li>
+        </ul>
+
+        <p>When Alice’s agent negotiates with Ian’s agent over Iroh, every message and proposal arrives cryptographically bound to structured authority metadata—reconciling Lauren Tan’s multiplayer problem with Mike Hostetler’s human-accountability principle without ever putting a bot on the org chart:</p>
+
+        <pre><code>{
+  "delegated_by": "ian@acme.com",
+  "formal_roles": ["Head of Product", "Approver:billing/spec"],
+  "inferred_domain_authority": { "billing/": 0.92, "storage/": 0.08 },
+  "delegation_scope": "advisory-negotiation (cannot approve merge)"
+}</code></pre>
+
+        <p>The harness no longer guesses hierarchy from prose: it weights Ian heavily on product requirements, defers on <code>storage/</code> architecture to the 0.95-authority Staff Engineer, treats an uncredentialed passing comment as a question rather than an override, and <strong>escalates to humans automatically when two high-authority principals disagree</strong>.</p>
+      </section>
+
+      <section id="pr-triage">
+        <h2><span class="sec-num">Part 5</span>Automated PR Triage &amp; The Hard-vs-Soft Authority Guardrail</h2>
+        <p>That exact authority graph directly addresses one of the most urgent problems in modern software hosting: <strong>automated ranking and triage of incoming code contributions</strong>. AI has collapsed the cost of generating a plausible-looking PR to near zero while human reviewer bandwidth stayed fixed—creating both the open-source AI-slop flood and Anthropic’s 30,000-merges/day review bottleneck.</p>
+        <p>A forge can score incoming PRs and <code>jj</code> changes across three orthogonal signals:</p>
+        <ol>
+          <li><strong>Accountable Human &amp; Social Graph Position:</strong> Who delegated the work, what is their subsystem-scoped authority, and what is their Web-of-Trust distance from project maintainers?</li>
+          <li><strong>Delegation Track Record:</strong> Do this human’s prior delegated agent runs merge cleanly, or generate noisy reverts and churn?</li>
+          <li><strong>Objective Execution Proof:</strong> Did the offline CoW MicroVM build and test suite pass, and how contained is the diff blast radius?</li>
+        </ol>
+        <p>Trusted maintainers and vouched contributors with green offline CoW checks enter a fast-track queue; unknown accounts dumping 4,000 lines of unverified agent output are automatically deprioritized or held for maintainer sponsorship.</p>
+
+        <div class="callout amber">
+          <span class="callout-label">Non-Negotiable Architectural Guardrail</span>
+          <p><strong>Never conflate Hard Authorization with Soft Social Authority.</strong> Hard permissions (merging to <code>main</code>, minting release signatures, accessing secrets) must remain <strong>explicit, deterministic, and SOX-auditable</strong>—an inferred PageRank score must never silently grant security privileges. Soft authority is strictly for triage ranking, review routing, and multiplayer agent context. To prevent Goodhart’s Law (agents spamming commits to inflate scores), inferred authority must be anchored in <strong>peer-validated outcomes</strong> (accepted reviews, non-reverted merges, maintainer vouches) and scoped strictly per subsystem.</p>
+        </div>
+      </section>
+
+      <section id="market">
+        <h2><span class="sec-num">Part 6</span>The Strategic Market Opportunity</h2>
+        <p><strong>Only the code host</strong> sits at the exact junction of the <strong>human org chart</strong>, the <strong>live work graph</strong>, and the <strong>execution fabric</strong>. Owning the missing human-rooted delegation chain—enriched by the formal and inferred authority graph—creates three compounding market prizes:</p>
+        <ol>
+          <li><strong>The CISO &amp; SOX Enterprise Wedge:</strong> Unblocks regulated enterprises (finance, healthcare, large SaaS) that want 10&times; velocity from parallel coding agents but cannot approve agents running on personal tokens or anonymous shared bot accounts.</li>
+          <li><strong>Consolidating a Five-Tool Dev-Infra Stack:</strong> Replaces GitHub + metered cloud CI/devboxes + Tailscale/Teleport + agent multiplexers + CI runtime security add-ons with one coherent fabric—while cutting cloud bills via safe BYO-compute.</li>
+          <li><strong>Becoming the Universal Trust Broker for Software Agents:</strong> Just as GitHub Actions OIDC became how CI proves repo identity to AWS, a forge’s human-delegated capability tokens become the standard proof trusted by Infisical, cloud IAM, staging databases, and ticketing tools—making the code host the indispensable bridge between human IdPs (Okta/Google) and enterprise infrastructure.</li>
+        </ol>
+      </section>
+
+      <nav class="page-nav" aria-label="Page navigation">
+        <a href="./index.html">
+          <span class="page-nav-dir">&larr; Back to Overview</span>
+          <span class="page-nav-title">The Post-SSH Forge (Core Essay)</span>
+        </a>
+        <a class="next" href="./supply-chain-and-ci.html">
+          <span class="page-nav-dir">Next: Deep Dive 02 &rarr;</span>
+          <span class="page-nav-title">Supply-Chain Security, BYO-Compute &amp; npm</span>
+        </a>
+      </nav>
+
+      <footer>
+        <span>Published via GitHub Pages &middot; Anwer Khan</span>
+        <span><a href="./index.html">Overview</a> &middot; <a href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">GitHub</a></span>
+      </footer>
+    </article>
+  </div>
+
+  <script src="./site.js"></script>
+</body>
+</html>

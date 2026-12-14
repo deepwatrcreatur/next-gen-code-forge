@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Supply-Chain Security, BYO-Compute &amp; The npm Ecosystem — The Post-SSH Forge</title>
+  <meta name="description" content="Deep Dive 02: Analyzing tj-actions, Shai-Hulud, naive vs. CoW MicroVM BYO-compute, third-party GitHub Actions runners (Blacksmith, RunsOn, StepSecurity), and whether npm is redeemable." />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="progress-bar" id="progressBar" aria-hidden="true"></div>
+
+  <nav class="topbar" aria-label="Primary">
+    <div class="topbar-inner">
+      <a class="brand" href="./index.html">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>The Post-SSH Forge</span>
+      </a>
+      <div class="nav-links">
+        <a class="topbar-link" href="./index.html">Overview</a>
+        <a class="topbar-link" href="./identity-and-social-graph.html">Identity &amp; Social Graph</a>
+        <a class="topbar-link current" href="./supply-chain-and-ci.html">Supply-Chain &amp; CI</a>
+        <a class="topbar-link" href="./scale-and-skeptics.html">Scale &amp; Skeptics</a>
+      </div>
+      <div class="topbar-actions">
+        <a class="topbar-link" href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">GitHub</a>
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle color theme">Theme</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="page-grid" id="top">
+    <aside class="toc" aria-label="Table of contents">
+      <p class="toc-title">On This Page</p>
+      <ol>
+        <li><a href="#byo-sword">1. Naive vs. Sandboxed BYO</a></li>
+        <li><a href="#five-defenses">2. Five CoW + Iroh Defenses</a></li>
+        <li><a href="#third-party">3. Third-Party GitHub Runners</a></li>
+        <li><a href="#worm-loop">4. Breaking the Shai-Hulud Loop</a></li>
+        <li><a href="#npm-redeemable">5. Is npm Redeemable?</a></li>
+      </ol>
+      <hr class="toc-divider" />
+      <p class="toc-title">Other Pages</p>
+      <ul class="toc-companion">
+        <li><a href="./index.html">&larr; Main Overview Essay</a></li>
+        <li><a href="./identity-and-social-graph.html">Identity &amp; Social Graph &rarr;</a></li>
+        <li><a href="./scale-and-skeptics.html">Scion, APFS CoW &amp; Skeptics &rarr;</a></li>
+      </ul>
+    </aside>
+
+    <article>
+      <header>
+        <p class="breadcrumb"><a href="./index.html">The Post-SSH Forge</a> / Deep Dive 02</p>
+        <p class="kicker">Deep Dive 02 &middot; CI/CD &amp; Open-Source Defense</p>
+        <h1>Supply-Chain Security, BYO-Compute &amp; The npm Ecosystem</h1>
+        <p class="subtitle">Why naive self-hosted runners amplify CI compromises, why third-party GitHub runners are mostly hardware arbitrage, how offline CoW MicroVMs + delegated identity break worms like Shai-Hulud, and which flaws inside npm no forge can fix alone.</p>
+        <div class="meta">
+          <span>By Anwer Khan</span>
+          <span>&middot;</span>
+          <span>December 2026</span>
+          <span>&middot;</span>
+          <span>7 min read</span>
+        </div>
+        <div class="meta-tags">
+          <span class="tag">supply-chain</span>
+          <span class="tag">shai-hulud</span>
+          <span class="tag">tj-actions</span>
+          <span class="tag">microvm</span>
+          <span class="tag">npm</span>
+        </div>
+      </header>
+
+      <section id="byo-sword">
+        <h2><span class="sec-num">Part 1</span>The Double-Edged Sword of Bring-Your-Own-Compute</h2>
+        <p>Moving execution off centralized cloud CI and onto Bring-Your-Own-Compute immediately raises a hard security question, especially after the 2025–2026 wave of GitHub Actions supply-chain attacks—including <code>tj-actions/changed-files</code> (CVE-2025-30066), which dumped runner memory and secrets into public workflow logs; the self-replicating <strong>Shai-Hulud</strong> npm/CI worm harvesting cloud and GitHub tokens; <strong>GhostAction</strong>; and recurring <code>pull_request_target</code> (“pwn request”) hijacks.</p>
+        <p>The honest answer is that <strong>naive BYO-compute makes CI supply-chain attacks strictly worse</strong>, while <strong>sandboxed CoW + Iroh BYO-compute fixes the exact architectural flaws that made those attacks work</strong>.</p>
+
+        <div class="callout amber">
+          <span class="callout-label">Why Naive Self-Hosted Runners Amplify Blast Radius</span>
+          <p>GitHub-hosted runners have one vital saving grace: every job runs inside a disposable VM destroyed on exit. Traditional self-hosted runners persist across jobs and sit inside private LANs or VPCs. When a poisoned dependency or untrusted PR executes there, a single secret leak escalates into <strong>cross-job persistence</strong> (harvesting credentials from later production deploys), <strong>lateral movement</strong> into internal databases and NAS/SSH assets, and <strong>warm-cache poisoning</strong> if mutable build directories are shared between untrusted PRs and trusted releases.</p>
+        </div>
+      </section>
+
+      <section id="five-defenses">
+        <h2><span class="sec-num">Part 2</span>Five Ways CoW + MicroVM + Iroh Beats GitHub CI</h2>
+        <p>Teams only accepted persistent self-hosted runners because booting clean VMs and reinstalling dependencies on every job was painfully slow. Uniting <strong>Btrfs CoW snapshots</strong>, <strong>lightweight MicroVMs</strong>, and <strong>Iroh’s capability model</strong> breaks that trade-off:</p>
+        <ol>
+          <li><strong>Offline-by-default builds (kills exfiltration &amp; worms):</strong> GitHub-hosted runners ship with open outbound internet access, letting payloads like Shai-Hulud phone home effortlessly. When dependencies and toolchains live in a read-only warm Btrfs base and BLAKE3-verified <code>iroh-blobs</code>, the test/build MicroVM needs <strong>zero default internet route</strong>—its only pipe out is an Iroh stream carrying verified blobs and Rex PTY output.</li>
+          <li><strong>Instant ephemerality with one-way cache flow:</strong> Each job boots a disposable MicroVM (Firecracker / Cloud Hypervisor) over a millisecond-fast writable CoW overlay cloned from a read-only base, then destroys the overlay on exit. Only verified <code>main</code> builds refresh the read-only base; untrusted PRs can read from it via CoW but can never write back or persist across jobs.</li>
+          <li><strong>No ambient secrets in runner memory:</strong> Attacks like <code>tj-actions</code> worked because GitHub puts workflow secrets and a broad <code>GITHUB_TOKEN</code> inside the same VM memory space where untrusted build steps execute. In a capability-scoped Iroh mesh, build sandboxes receive <strong>zero raw cloud or publish credentials</strong>; a separate trusted signing peer—or a physical YubiKey/HSM on the owner’s host—verifies the BLAKE3 output hash outside the build’s memory space.</li>
+          <li><strong>Content-addressed pipelines instead of mutable tags:</strong> Both <code>tj-actions</code> and <code>reviewdog</code> exploited floating Git tags (<code>uses: org/action@v4</code>) fetched dynamically at runtime. Baking pinned Nix/OCI toolchains into warm CoW images and fetching artifacts by BLAKE3 hash removes floating-tag execution altogether.</li>
+          <li><strong>Host-side observability outside the guest kernel:</strong> On BYO-compute, you own the host kernel beneath the MicroVM—enabling tamper-resistant host eBPF monitoring (Tetragon/Falco), strict egress policy, and hardware-backed release signing out of reach of a compromised build step.</li>
+        </ol>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>CI Execution Model</th>
+                <th>Ephemerality</th>
+                <th>Egress Control</th>
+                <th>Secret Exposure</th>
+                <th>Lateral Risk</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>GitHub-Hosted CI</strong></td>
+                <td><span class="badge badge-yes">High</span> Fresh VM per job</td>
+                <td><span class="badge badge-partial">Weak</span> Open internet default</td>
+                <td><span class="badge badge-no">High</span> In-VM env/memory + mutable tags</td>
+                <td><span class="badge badge-yes">Low</span> Isolated cloud VM</td>
+              </tr>
+              <tr>
+                <td><strong>Naive BYO-Compute</strong><br /><span style="color:var(--text-faint)">Persistent self-hosted runner</span></td>
+                <td><span class="badge badge-no">Poor</span> Reused host state</td>
+                <td><span class="badge badge-partial">Often weak</span></td>
+                <td><span class="badge badge-no">Critical</span> Cross-job harvesting</td>
+                <td><span class="badge badge-no">Critical</span> LAN / VPC access</td>
+              </tr>
+              <tr>
+                <td><strong>CoW + MicroVM + Iroh</strong><br /><span style="color:var(--text-faint)">Post-SSH Forge sandbox</span></td>
+                <td><span class="badge badge-yes">High</span> Throwaway CoW overlay</td>
+                <td><span class="badge badge-yes">Strict</span> Offline build + ALPN-only</td>
+                <td><span class="badge badge-yes">Low</span> Externalized proxy / HSM</td>
+                <td><span class="badge badge-yes">Low</span> Host-enforced MicroVM</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="third-party">
+        <h2><span class="sec-num">Part 3</span>What About Third-Party GitHub Actions Runners?</h2>
+        <p>A vibrant market of third-party GitHub Actions runners—<strong>Blacksmith, Depot, Namespace, WarpBuild, RunsOn</strong>, often paired with <strong>StepSecurity Harden-Runner</strong>—advertises faster, cheaper, or more secure CI. How do their security models compare?</p>
+        <p><strong>They are mostly hardware and pricing arbitrage—no security improvement for managed fleets, and at best a marginal incremental improvement for BYOC + Harden-Runner—because they still must obey GitHub Actions’ underlying protocol:</strong></p>
+        <ul>
+          <li><strong>Managed cloud fleets (Blacksmith, Depot, Namespace, WarpBuild):</strong> Good providers boot a fresh Firecracker MicroVM per job, matching GitHub’s ephemerality at 2–4&times; the speed. Security-wise, however, they <em>add</em> a second vendor trust boundary while still executing GitHub’s <code>Runner.Worker</code>, still injecting secrets into VM memory, and still fetching mutable <code>@v4</code> actions. <code>tj-actions</code> and Shai-Hulud run identically on them.</li>
+          <li><strong>BYOC + runtime hardening (RunsOn + StepSecurity):</strong> Running ephemeral EC2 VMs inside your own AWS VPC with StepSecurity egress allowlisting is a meaningful incremental patch. Yet because GitHub Actions <em>requires</em> runners to stay online to fetch code and registries, allowlists must keep <code>github.com</code> open—and <strong>Shai-Hulud exfiltrated stolen secrets straight to public GitHub repos</strong>, slipping right past domain allowlists.</li>
+        </ul>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Vulnerability</th>
+                <th>Third-Party GitHub Runners<br /><span style="color:var(--text-faint)">(even RunsOn + StepSecurity)</span></th>
+                <th>Post-SSH Forge<br /><span style="color:var(--text-faint)">(CoW + MicroVM + Iroh)</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Ambient secrets in VM memory</strong> (<code>tj-actions</code>)</td>
+                <td><span class="badge badge-no">Vulnerable</span> Protocol pushes secrets into runner VM</td>
+                <td><span class="badge badge-yes">Eliminated</span> Zero publish keys in build VM</td>
+              </tr>
+              <tr>
+                <td><strong>Exfiltration via allowed domains</strong> (Shai-Hulud &rarr; GitHub)</td>
+                <td><span class="badge badge-partial">Hard to stop</span> Builds require live internet</td>
+                <td><span class="badge badge-yes">Eliminated</span> Zero-internet offline CoW builds</td>
+              </tr>
+              <tr>
+                <td><strong>Mutable third-party actions</strong> (<code>@v4</code> hijacks)</td>
+                <td><span class="badge badge-no">Vulnerable</span> Same Marketplace YAML graph</td>
+                <td><span class="badge badge-yes">Eliminated</span> Pinned CoW images + BLAKE3 hashes</td>
+              </tr>
+              <tr>
+                <td><strong>Coarse runner OIDC identity</strong></td>
+                <td><span class="badge badge-no">Vulnerable</span> Trusts runner VM, not human hash</td>
+                <td><span class="badge badge-yes">Eliminated</span> Human-delegated + M-of-N release signing</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="worm-loop">
+        <h2><span class="sec-num">Part 4</span>Breaking the Shai-Hulud Worm Loop—and Its Honest Limits</h2>
+        <p>Pairing human-rooted delegated identity with isolated CoW MicroVMs directly disrupts self-replicating npm worms like <strong>Shai-Hulud</strong>. Those worms spread because maintainer laptops and CI runners store ambient, reusable publish tokens (<code>~/.npmrc</code>, global PATs) alongside untrusted <code>postinstall</code> scripts, letting one poisoned dependency silently republish dozens of unrelated packages. When workspaces hold only short-lived, task-scoped delegations—and publishing requires <em>both</em> an offline reproducible <strong>BLAKE3 artifact hash</strong> and an explicit hardware-attested human (or <strong>M-of-N maintainer quorum</strong>) signature—it also closes the runner-hijack gap in today’s npm OIDC “Trusted Publishing.”</p>
+        <p>Architectural honesty requires naming what delegated identity <strong>does not</strong> solve on its own:</p>
+        <ul>
+          <li><strong>Long-con insiders &amp; maintainer buyouts (<code>xz-utils</code>):</strong> If a legitimately authorized human intentionally signs malicious code, the delegation chain faithfully records who signed it. M-of-N release quorums and non-repudiable audit trails raise the bar, but identity cannot read human intent.</li>
+          <li><strong>Malicious runtime payloads already inside a registry:</strong> Delegated identity stops a bad dependency from stealing your credentials and worming into your other packages; it does not stop an already-published malicious package from attacking end users once your production app runs it.</li>
+          <li><strong>Registry-side adoption:</strong> Full open-source protection arrives only when registries like npm, PyPI, and crates.io retire legacy static publish tokens in favor of artifact-hash-pinned, human-delegated attestations.</li>
+        </ul>
+      </section>
+
+      <section id="npm-redeemable">
+        <h2><span class="sec-num">Part 5</span>Is the npm Ecosystem Redeemable?</h2>
+        <p><strong>Moving npm onto a Post-SSH Forge and delegated-trust registry redeems roughly half of npm’s crisis—specifically the supply-side publishing and worm-propagation half—but cannot fix four deeper structural flaws baked into JavaScript’s runtime and dependency culture:</strong></p>
+        <ol>
+          <li><strong>Ambient authority inside Node.js:</strong> A 20-line helper library eight layers deep in <code>node_modules</code> receives the exact same OS privileges as your application—reading <code>.env</code> and <code>~/.ssh</code>, opening outbound sockets, and monkey-patching globals.</li>
+          <li><strong>The micro-package dependency explosion:</strong> Pulling 800–2,000 transitive packages controlled by hundreds of unpaid solo maintainers makes comprehensive human auditing impossible and rewards attackers who buy or socially engineer one forgotten leaf package.</li>
+          <li><strong>Install-time code execution:</strong> Arbitrary <code>preinstall</code>/<code>postinstall</code> scripts turn dependency installation into remote code execution (a flaw modern package managers like <code>pnpm</code> v10+ and <code>bun</code> are finally addressing with default-deny lifecycle scripts).</li>
+          <li><strong>Instant propagation of floating semver patches (<code>^1.2.3</code>):</strong> Eager resolution pushes fresh compromises to millions of builds within minutes unless teams enforce minimum release-age cooldown windows (3–7 days).</li>
+        </ol>
+
+        <div class="callout teal">
+          <span class="callout-label">The Verdict on npm</span>
+          <p>npm is redeemable—<strong>not by a hosting platform alone, but by pairing two layers together</strong>: a Post-SSH Forge / delegated-trust registry to kill credential worms, fake tarballs, and hijacked CI releases, alongside four ecosystem shifts already gaining momentum: <strong>default-deny install scripts</strong>, <strong>release-age cooldowns</strong>, <strong>smaller dependency graphs</strong> (richer built-in standard libraries), and <strong>capability-restricted runtimes</strong> (LavaMoat, Deno permissions, or WebAssembly Components) so leaf packages never get ambient access to secrets or the network.</p>
+        </div>
+      </section>
+
+      <nav class="page-nav" aria-label="Page navigation">
+        <a href="./identity-and-social-graph.html">
+          <span class="page-nav-dir">&larr; Previous: Deep Dive 01</span>
+          <span class="page-nav-title">Identity, Delegated Authority &amp; The Social Graph</span>
+        </a>
+        <a class="next" href="./scale-and-skeptics.html">
+          <span class="page-nav-dir">Next: Deep Dive 03 &rarr;</span>
+          <span class="page-nav-title">Agent-Scale VCS, Scion &amp; Pragmatic Skeptics</span>
+        </a>
+      </nav>
+
+      <footer>
+        <span>Published via GitHub Pages &middot; Anwer Khan</span>
+        <span><a href="./index.html">Overview</a> &middot; <a href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">GitHub</a></span>
+      </footer>
+    </article>
+  </div>
+
+  <script src="./site.js"></script>
+</body>
+</html>
