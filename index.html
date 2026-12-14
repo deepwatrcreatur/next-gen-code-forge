@@ -778,7 +778,7 @@
           <span>&middot;</span>
           <span>December 2026</span>
           <span>&middot;</span>
-          <span>16 min read</span>
+          <span>18 min read</span>
         </div>
         <div class="meta-tags">
           <span class="tag">iroh</span>
@@ -1076,6 +1076,51 @@
         </figure>
 
         <p>Notice what this architecture also achieves for compute ownership. Platforms like GitHub Codespaces collapse hosting and execution only by pulling all compute into a single hyperscaler’s cloud. Because Iroh treats every peer symmetrically, a forge built on this model supports <strong>first-class Bring-Your-Own-Compute</strong>: a personal desktop at home, a Mac mini on a shelf, an on-prem company GPU cluster, and ephemeral cloud spot instances all join under the exact same authentication model. Traffic flows direct peer-to-peer at LAN or WAN speed whenever NAT hole-punching succeeds, falling back seamlessly to forge edge relays when restricted by corporate firewalls.</p>
+
+        <h3>Where Enterprise Secrets Vaults &amp; SSH CAs (Like Infisical) Still Fit</h3>
+        <p>Large organizations already use platforms such as <strong>Infisical</strong> (or HashiCorp Vault, Smallstep, and Teleport) to replace static SSH keys with short-lived SSH certificates, manage <em>Machine Identities</em>, and—more recently—proxy external credentials to AI workloads via tools like Infisical’s <em>Agent Vault</em>. Does a post-SSH forge displace those tools?</p>
+        <p><strong>Only the SSH/workspace PKI half—not the enterprise secrets vault.</strong> Trying to turn a code host into the master vault for production Stripe keys, live database passwords, and cloud root IAM roles would violate separation of duties. Instead, the two systems divide responsibility cleanly:</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Concern</th>
+                <th>Post-SSH Forge (Capability CA)</th>
+                <th>Infisical / Enterprise Vault</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Repos, <code>jj</code> trees, Btrfs sandboxes, Rex panes, BYO hosts</strong></td>
+                <td><span class="badge badge-yes">Owned</span> Scoped Iroh capability certs (<strong>displaces SSH CA here</strong>)</td>
+                <td><span class="badge badge-no">Not needed</span></td>
+              </tr>
+              <tr>
+                <td><strong>Ephemeral agent forking &amp; attribution</strong></td>
+                <td><span class="badge badge-yes">Owned</span> Human-rooted delegation (<code>Alice &rarr; PR #412 &rarr; 1..N keys</code>)</td>
+                <td><span class="badge badge-partial">Avoids sprawl</span> No per-agent Machine Identities</td>
+              </tr>
+              <tr>
+                <td><strong>Production &amp; third-party secrets</strong> (DBs, cloud IAM, SaaS)</td>
+                <td><span class="badge badge-no">Never stored</span> Kept out of forge &amp; build MicroVMs</td>
+                <td><span class="badge badge-yes">Owned</span> Master vault, rotation, compliance</td>
+              </tr>
+              <tr>
+                <td><strong>External API proxying for agents</strong> (e.g., staging DB, Jira)</td>
+                <td><span class="badge badge-partial">Asserts identity</span> Mints signed human-delegated claim</td>
+                <td><span class="badge badge-yes">Owned</span> <em>Agent Vault</em> proxy injects secrets outside MicroVM</td>
+              </tr>
+              <tr>
+                <td><strong>Non-forge legacy infrastructure</strong> (bastions, switches, prod PAM)</td>
+                <td><span class="badge badge-no">Out of scope</span></td>
+                <td><span class="badge badge-yes">Owned</span> Short-lived SSH CA &amp; PAM</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>The result is stronger than either tool alone. Inside the forge, developers and forked agents never touch SSH certificates or pre-registered Machine Identities. At the boundary to external systems, the forge presents a signed, human-delegated task claim (<em>“SSO-verified Alice delegated read-only staging DB access to PR #412 for 20 minutes”</em>) to Infisical, which verifies the policy, logs <strong>Alice</strong>—not an anonymous bot account—in the SOX audit trail, and proxies the credential outside the untrusted agent MicroVM.</p>
       </section>
 
       <section id="s5">

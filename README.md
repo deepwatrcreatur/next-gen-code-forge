@@ -85,6 +85,20 @@ Forking an agent 1,000 times before lunch creates zero org-chart bloat, zero `au
 
 Unlike centralized cloud devboxes (e.g., Codespaces), Iroh makes **Bring-Your-Own-Compute** first-class: home workstations, on-prem GPU clusters, and cloud spot VMs all connect symmetrically into the same forge—direct peer-to-peer QUIC when possible, stateless edge relays when behind strict NAT, zero open ports, no Tailscale required.
 
+### Where Enterprise Secrets Vaults & SSH CAs (Like Infisical) Still Fit
+
+Tools like **Infisical** (or HashiCorp Vault and Teleport) solve static SSH key sprawl with short-lived SSH certificates, *Machine Identities*, and proxies like *Agent Vault*. A post-SSH forge **displaces Infisical’s SSH CA and Machine Identity boilerplate for code, sandboxes, and devboxes**, but **does not displace Infisical as an enterprise secrets vault** (maintaining separation of duties for production credentials):
+
+| Concern | Post-SSH Forge (Capability CA) | Infisical / Enterprise Vault |
+| :--- | :--- | :--- |
+| **Repos, `jj` trees, Btrfs sandboxes, Rex panes, BYO hosts** | **Owned** — scoped Iroh capability certs (displaces SSH CA here) | Not needed |
+| **Ephemeral agent forking & attribution** | **Owned** — human-rooted delegation (`Alice -> PR #412 -> 1..N keys`) | Avoids per-agent Machine Identity sprawl |
+| **Production & third-party secrets** (DBs, cloud IAM, SaaS) | Never stored in forge or build MicroVMs | **Owned** — master vault, rotation, compliance |
+| **External API proxying for agents** (staging DB, Jira) | Mints signed human-delegated task claim | **Owned** — *Agent Vault* proxies secrets outside MicroVM |
+| **Non-forge legacy infrastructure** (prod bastions, switches) | Out of scope | **Owned** — short-lived SSH CA & PAM |
+
+Together, the forge authenticates to Infisical with a human-delegated task claim (*"SSO-verified Alice delegated read-only staging DB access to PR #412 for 20 minutes"*), so Infisical logs **Alice**—not an anonymous bot account—in the SOX audit trail and injects credentials outside the untrusted agent MicroVM.
+
 ---
 
 ## V. Beyond Git at Agent Scale: Anthropic’s Scion, Jujutsu, and Copy-on-Write
