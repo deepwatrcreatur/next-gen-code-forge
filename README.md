@@ -40,6 +40,10 @@ Crucially, Rex refuses to invent its own auth system: it listens locally on a Un
 | **5. Durable PTYs & remote exec** | No | No | Tailscale SSH only | Yes (native + OSC 7501) |
 | **6. Blobs, files & app subsystems** | Framing only | Yes (ALPN + `iroh-blobs`) | BYO over IP | Yes (`rex cp` / forward) |
 
+### Answering the Pragmatic Skeptic: "What if SSH Only Syncs State?"
+
+For a single developer or small team talking to a few static, already-reachable boxes, running state sync over `ssh://` works fine—and a next-gen forge should support SSH as an optional day-one transport. Where SSH breaks down even with zero TUI streaming is everything beyond the static-server regime: **NAT traversal for BYO-compute**, **TCP head-of-line blocking** when tiny RPCs share a pipe with huge build caches (plus roaming disconnects), **multi-peer BLAKE3 blob sync**, and **code-object capability authorization** rather than coarse Unix user accounts.
+
 ---
 
 ## III. Iroh vs. Tailscale: Why Context Determines the Winner
@@ -51,24 +55,48 @@ Iroh is not strictly better than Tailscale in every context—they make opposite
 
 ---
 
-## IV. The Pivot: When the Code Forge Becomes Iroh’s Control Plane
+## IV. The Pivot: The Code Forge as Control Plane & Human-Delegated Authority
 
 Every capability Tailscale provides and Iroh lacks is **something a code hosting platform already has to build anyway**: user accounts, SSO, org hierarchies, RBAC, instant offboarding, audit logs, human-readable names (`acme/api`, `pr/412`, `ws/alice-auth`), and global edge infrastructure.
 
 When a GitHub successor adopts Iroh + Rex, the forge becomes Iroh’s control plane—and upgrades security from **machine-scoped networking** (*"Can Alice reach `build-box-3`?"*) to **code-object-scoped capabilities** (*"Alice can review `acme/api` PR #412 → mint a 15-minute signed capability token granting access to the exact Rex session and Btrfs/`jj` snapshot for PR #412, and nothing else on the host"*).
 
+### Humans Are the Unit of Management—Not Machines, and Not "Agents on the Org Chart"
+
+In a five-person startup, SSH’s machine-bound identity (`alice@build01`) feels fine because machine identity is a workable proxy for human accountability. That proxy breaks once one host runs hundreds of forked agents across multiple contributors. Equally broken is the "X for Agents" instinct of giving every agent a permanent org-chart seat or bot account. As Mike Hostetler put it in [a December 2026 thread on X](https://x.com/mikehostetler/status/2132191408228294662):
+
+> **1/** Stop putting humans and agents on the same playing field. Business friends pitch me on "X for Agents" regularly... assuming an "Agent" is an independent participant managed like hiring an employee. Wrong.
+>
+> **2/** The fundamental mistake is assuming an agent is a bounded unit of management. I can create an agent, modify it 100 times, fork it into 1,000 concurrent instances and discard them all before lunch. What exactly are you managing?
+>
+> **3/** **Humans are the unit of management. Agents are a means of executing delegated work.** A human should be accountable for what an agent is authorized to do, under what conditions, and with what consequences. Think SOX controls.
+>
+> **4/** Give me an org chart of accountable humans and a map of the authority they've delegated to software. That's something I can govern, audit, measure and manage risk against. Why does the agent need a seat on the org chart?
+>
+> — *Mike Hostetler (`@mikehostetler`), [Dec 13, 2026](https://x.com/mikehostetler/status/2132191408228294662)*
+
+Anchoring authorization in a **human-rooted cryptographic delegation chain** solves both problems at once:
+
+```text
+Accountable Human (SSO / Root Ed25519) -> Bounded Task Capability (PR #412, 30m TTL) -> 1..N Ephemeral Agent Keys (Iroh EndpointId)
+```
+
+Forking an agent 1,000 times before lunch creates zero org-chart bloat, zero `authorized_keys` churn, and zero VPN node sprawl—while every commit, blob, and Rex transcript remains cryptographically attributable to the accountable human, and revoking that human or delegation cuts off all 1,000 instances at once.
+
 Unlike centralized cloud devboxes (e.g., Codespaces), Iroh makes **Bring-Your-Own-Compute** first-class: home workstations, on-prem GPU clusters, and cloud spot VMs all connect symmetrically into the same forge—direct peer-to-peer QUIC when possible, stateless edge relays when behind strict NAT, zero open ports, no Tailscale required.
 
 ---
 
-## V. Collapsing the Forge and the Sandbox: Jujutsu Meets Copy-on-Write
+## V. Beyond Git at Agent Scale: Anthropic’s Scion, Jujutsu, and Copy-on-Write
 
-Standard Git worktrees (and stock `jj workspace add`) share the object store but omit ignored build caches (`target/`, `node_modules/`, `.venv/`), forcing every fresh sandbox or CI job to pay a rebuild tax.
+In October 2026, Anthropic illustrated where Git breaks under agent concurrency: daily monorepo merges surged from 2,500 to over **30,000 per day**, with ~100 GB history, 25+ GB working trees, and ~**25 million CI checkouts per day**. Anthropic replaced Git internally with **Scion** (and *Antique* for review)—an always-online, server-centered VCS with regional object caches, on-demand virtualized checkouts, and server-side merges.
 
-Pairing **Btrfs copy-on-write snapshots / reflinks** with **Jujutsu (`jj`)** transforms workspace economics:
+Does Iroh solve Scion’s problem? **Partially—and paired with `jj`’s pluggable backend and Btrfs CoW, it outlines an open-source "Scion for everyone else":**
 
-- **Zero-cost warm clones:** Snapshot a pre-warmed subvolume in milliseconds with dependencies and compiled caches intact and zero duplicated disk blocks.
-- **Agent-proof VCS:** `jj` auto-snapshots working copies, preserves stable **Change IDs** across rewrites, records an undoable operation log, and stores merge conflicts as **first-class committed objects** so agents never get stuck in broken merge states or detached HEADs.
+- **What Iroh solves:** BLAKE3 `iroh-blobs` replaces chatty Git packfile negotiations with decentralized regional/peer object caching—fetching only missing tree and file hashes from nearby peers.
+- **What Btrfs CoW solves:** Millisecond `btrfs subvolume snapshot` (or `cp --reflink=always`) clones warm trees *including* `target/`, `node_modules/`, and `.venv/` with near-zero extra disk blocks.
+- **What Jujutsu (`jj`) solves:** Automatic working-copy snapshots, immutable **Change IDs**, an undoable operation log, **first-class conflict objects**, and a **pluggable storage backend** (proven at Google atop Piper) capable of speaking to an `iroh-blobs` store instead of requiring full local Git clones.
+- **What Iroh alone does *not* solve:** Extreme 30,000-merges/day monorepos still require **virtualized/on-demand checkouts** (FUSE/EdenFS-style materialization) and **server-side speculative merge queues** on the forge.
 
 ---
 
