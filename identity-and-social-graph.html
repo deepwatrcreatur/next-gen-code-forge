@@ -60,7 +60,7 @@
           <span>&middot;</span>
           <span>December 2026</span>
           <span>&middot;</span>
-          <span>8 min read</span>
+          <span>9 min read</span>
         </div>
         <div class="meta-tags">
           <span class="tag">delegated-auth</span>
@@ -291,6 +291,15 @@
           <li><strong>Consolidating a Five-Tool Dev-Infra Stack:</strong> Replaces GitHub + metered cloud CI/devboxes + Tailscale/Teleport + agent multiplexers + CI runtime security add-ons with one coherent fabric—while cutting cloud bills via safe BYO-compute.</li>
           <li><strong>Becoming the Universal Trust Broker for Software Agents:</strong> Just as GitHub Actions OIDC became how CI proves repo identity to AWS, a forge’s human-delegated capability tokens become the standard proof trusted by Infisical, cloud IAM, staging databases, and ticketing tools—making the code host the indispensable bridge between human IdPs (Okta/Google) and enterprise infrastructure.</li>
         </ol>
+
+        <h3>The Authority-Graph Network Effect—and Breaking GitHub’s Cold-Start Moat</h3>
+        <p>Accumulating verifiable social and subsystem authority creates a <strong>deeper, functional network effect</strong> than GitHub’s original stars and followers ever did. When Alice earns high inferred authority across three Rust networking crates, her very first PR to a fourth project—or an agent she delegates—immediately enters the trusted review queue instead of drowning in anonymous AI-slop triage. Every respected maintainer who joins sharpens the Web-of-Trust for every other project, creating “clean-water gravity” that draws both exhausted maintainers and serious contributors.</p>
+        <p>That naturally raises the cold-start paradox: <em>if social graphs create lock-in, how does a new forge overcome GitHub’s existing open-source community?</em> This architecture has three concrete levers:</p>
+        <ul>
+          <li><strong>Seed the graph on Day 1 from public Git &amp; review history:</strong> Unlike closed social networks, open-source commit logs, <code>CODEOWNERS</code>, and public PR/review graphs are exportable. Mirroring or importing a repository immediately populates initial subsystem authority scores, and contributors can claim their cryptographic root keys using existing GitHub accounts or SSH keys.</li>
+          <li><strong>Win on single-org utility first:</strong> A 200-person engineering company gets standalone Day-1 value—syncing Okta/HRIS for the formal org chart and internal repos for inferred authority—without waiting for open source to migrate. Network effects then expand outward to contractors, partners, and open-source communities fleeing AI PR spam.</li>
+          <li><strong>Portable Web-of-Trust over walled-garden lock-in:</strong> Because Iroh identities are Ed25519 keys and vouches are cryptographically signed, attestations can remain portable across federated forge instances—earning open-source trust without monopoly lock-in while the flagship platform monetizes enterprise SOX governance, managed edge relays, and warm compute orchestration.</li>
+        </ul>
       </section>
 
       <nav class="page-nav" aria-label="Page navigation">
