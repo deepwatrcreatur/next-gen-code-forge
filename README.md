@@ -24,7 +24,7 @@ To keep the core thesis sharp and readable, the site is organized into a flagshi
    - Humans as the unit of management (with embedded thread by Mike Hostetler, [`@mikehostetler`](https://x.com/mikehostetler/status/2132191408228294662))
    - Separation of duties: where enterprise secrets vaults like Infisical & *Agent Vault* still fit
    - Expanding identity into a Dual Authority Graph (Formal Org Chart + Inferred SNA) to solve Lauren Tan’s (`@poteto`) multiplayer agent blindness ([Latent Space](https://www.youtube.com/watch?v=wyM8cSv85hk), [YC Lightcone](https://www.youtube.com/watch?v=y1-9yeYLJUo))
-   - Automated PR triage, anti-AI-slop scoring, the Hard-vs-Soft Authority guardrail, the three market prizes, and breaking GitHub’s cold-start moat via authority-graph network effects
+   - Automated PR triage, anti-AI-slop scoring, the Hard-vs-Soft Authority guardrail, Ehiko blinded review proofs, the three market prizes, breaking GitHub’s cold-start moat via authority-graph network effects, and why Radicle (`radicle.xyz`) falls short
 
 3. **[Deep Dive 02 — Supply-Chain Security, BYO-Compute & The npm Ecosystem (`supply-chain-and-ci.html`)](https://deepwatrcreatur.github.io/next-gen-code-forge/supply-chain-and-ci.html)**
    - Why naive persistent self-hosted runners worsen CI compromises (`tj-actions`, Shai-Hulud, `pull_request_target`)

@@ -60,7 +60,7 @@
           <span>&middot;</span>
           <span>December 2026</span>
           <span>&middot;</span>
-          <span>9 min read</span>
+          <span>10 min read</span>
         </div>
         <div class="meta-tags">
           <span class="tag">delegated-auth</span>
@@ -302,6 +302,43 @@
           <li><strong>Win on single-org utility first:</strong> A 200-person engineering company gets standalone Day-1 value—syncing Okta/HRIS for the formal org chart and internal repos for inferred authority—without waiting for open source to migrate. Network effects then expand outward to contractors, partners, and open-source communities fleeing AI PR spam.</li>
           <li><strong>Portable Web-of-Trust over walled-garden lock-in:</strong> Because Iroh identities are Ed25519 keys and vouches are cryptographically signed, attestations can remain portable across federated forge instances—earning open-source trust without monopoly lock-in while the flagship platform monetizes enterprise SOX governance, managed edge relays, and warm compute orchestration.</li>
         </ul>
+
+        <h3>Why Not Just Use Radicle (<code>radicle.xyz</code>)?</h3>
+        <p><strong>Radicle’s Heartwood protocol</strong> validates three core instincts of this architecture: native Ed25519 cryptographic identities (<code>did:key</code>), <strong>M-of-N delegate quorums</strong> for canonical branches, and signed P2P Collaborative Objects (COBs) for issues and patches. Yet Radicle was optimized for <em>censorship resistance</em> rather than <em>live agentic execution and global social authority</em>—creating five structural gaps:</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Dimension</th>
+                <th>Radicle (<code>radicle.xyz</code>)</th>
+                <th>Post-SSH Forge</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Social &amp; authority graph</strong></td>
+                <td>Per-repo static delegate lists; fragmented seed nodes prevent global cross-repo SNA or org charts</td>
+                <td><span class="badge badge-yes">Global Dual Graph</span> Formal org chart + cross-repo subsystem SNA for triage &amp; bot cues</td>
+              </tr>
+              <tr>
+                <td><strong>VCS &amp; workspaces</strong></td>
+                <td>Classic Git packfiles &amp; cold checkouts; CI bolted on externally via node event daemons</td>
+                <td><span class="badge badge-yes">Live Fabric</span> <code>jj</code> + warm Btrfs CoW + offline MicroVMs</td>
+              </tr>
+              <tr>
+                <td><strong>Agent execution &amp; sessions</strong></td>
+                <td>Passive archive; no persistent terminal or sandbox state</td>
+                <td><span class="badge badge-yes">Native</span> Rex PTYs (<code>OSC 7501</code>) + forkable live checkpoints</td>
+              </tr>
+              <tr>
+                <td><strong>Delegated governance</strong></td>
+                <td>Static human repo maintainers; no SSO, SOX audit, or ephemeral agent attenuation</td>
+                <td><span class="badge badge-yes">SOX-Ready</span> SSO + Biscuit/PoP delegation chains + Infisical bridge</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>By refusing a coordinated control plane, Radicle wins sovereign censorship resistance at the exact cost of the global social-graph network effect, enterprise SSO/SOX compliance, and warm CoW execution that unlock mainstream adoption.</p>
       </section>
 
       <nav class="page-nav" aria-label="Page navigation">
