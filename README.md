@@ -28,7 +28,7 @@ To keep the core thesis sharp and readable, the site is organized into a flagshi
 
 3. **[Deep Dive 02 — Supply-Chain Security, BYO-Compute & The npm Ecosystem (`supply-chain-and-ci.html`)](https://deepwatrcreatur.github.io/next-gen-code-forge/supply-chain-and-ci.html)**
    - Why naive persistent self-hosted runners worsen CI compromises (`tj-actions`, Shai-Hulud, `pull_request_target`)
-   - Five defenses of offline Btrfs CoW + MicroVM + Iroh BYO-compute
+   - Five defenses of offline Btrfs CoW + MicroVM + Iroh BYO-compute—including Proof-of-Possession tokens, Paradigm’s `iron-proxy` (boundary secret injection & MCP filtering), and CautionHosting-style TEE enclave attestation
    - Evaluating third-party GitHub Actions runners (Blacksmith, Depot, Namespace, WarpBuild, RunsOn + StepSecurity)
    - Breaking the Shai-Hulud worm loop, honest limits (`xz-utils` / runtime payloads), and whether npm is redeemable
 

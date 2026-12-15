@@ -281,6 +281,8 @@
           <span class="callout-label">Non-Negotiable Architectural Guardrail</span>
           <p><strong>Never conflate Hard Authorization with Soft Social Authority.</strong> Hard permissions (merging to <code>main</code>, minting release signatures, accessing secrets) must remain <strong>explicit, deterministic, and SOX-auditable</strong>—an inferred PageRank score must never silently grant security privileges. Soft authority is strictly for triage ranking, review routing, and multiplayer agent context. To prevent Goodhart’s Law (agents spamming commits to inflate scores), inferred authority must be anchored in <strong>peer-validated outcomes</strong> (accepted reviews, non-reverted merges, maintainer vouches) and scoped strictly per subsystem.</p>
         </div>
+
+        <p><strong>Complementary privacy mode—blinded peer review (the <em>Ehiko</em> pattern):</strong> Privacy-focused cryptographic forges like <strong>Ehiko</strong> (<code>@akim_kern</code>) use zero-knowledge teammate proofs so a code review proves <em>“an authorized teammate who is not the author reviewed this”</em> without revealing seniority. That pairs naturally with a Dual Authority Graph: attributed human authority governs <em>triage queues, SOX delegation, and bot negotiation</em>, while teams can optionally enable blinded proofs during <em>technical code review</em> so junior engineers can critique a Staff Engineer’s diff purely on merit without political pressure.</p>
       </section>
 
       <section id="market">

@@ -354,6 +354,47 @@
           <li><strong>Btrfs lifecycle hygiene:</strong> Enforce TTL garbage collection of abandoned sandboxes, subvolume quotas, and scheduled metadata balancing under heavy CoW churn.</li>
           <li><strong>Pragmatic interop:</strong> Maintain a Git-compatible backend shim, offer optional SSH and Tailscale transports for legacy networks and strict CISO L3 mandates, and keep SSH for universal break-glass access to third-party servers.</li>
         </ol>
+
+        <h3>Ecosystem Lineage: Converging Point Solutions</h3>
+        <p>Every layer of this architecture echoes active, independent work across the developer-infrastructure ecosystem—each attacking one corner of the same underlying gap:</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Architectural Layer</th>
+                <th>Notable Real-World Precedents &amp; Voices</th>
+                <th>Role in the Unified Forge</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Durable terminals &amp; P2P transport</strong></td>
+                <td>Rex (Superlogical), <code>rex-iroh</code>, Tailscale, Iroh</td>
+                <td>Decoupled PTYs (<code>OSC 7501</code>) over pluggable QUIC/P2P</td>
+              </tr>
+              <tr>
+                <td><strong>Warm CoW &amp; agent-scale VCS</strong></td>
+                <td>Anthropic’s Scion, Jujutsu (<code>jj</code>), <code>clove.fast</code>, <code>lukeed/lane</code></td>
+                <td>Millisecond CoW sandboxes + conflict-tolerant DAG &amp; blobs</td>
+              </tr>
+              <tr>
+                <td><strong>Delegated identity &amp; governance</strong></td>
+                <td>Mike Hostetler (SOX framing), Biscuit/UCAN, Teleport, SPIFFE, Vercel OIDC (<code>@andrewqu</code>)</td>
+                <td>Human-rooted, Proof-of-Possession capability chains</td>
+              </tr>
+              <tr>
+                <td><strong>Boundary secret &amp; TEE isolation</strong></td>
+                <td>Paradigm’s <code>iron-proxy</code> (<code>@mslipper</code>), Infisical <em>Agent Vault</em>, CautionHosting (<code>@antonlivaja</code>)</td>
+                <td>Zero in-VM secrets, MCP tool filtering &amp; enclave build proofs</td>
+              </tr>
+              <tr>
+                <td><strong>Social authority &amp; crypto forges</strong></td>
+                <td>Lauren Tan (<code>@poteto</code>), Radicle, Tangled, Ehiko (<code>@akim_kern</code>)</td>
+                <td>Dual Authority Graph for triage + optional blinded review proofs</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section id="s7">
