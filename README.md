@@ -34,8 +34,9 @@ To keep the core thesis sharp and readable, the site is organized into a flagshi
 
 4. **[Deep Dive 03 — Agent-Scale VCS, Anthropic’s Scion & Pragmatic Skeptics (`scale-and-skeptics.html`)](https://deepwatrcreatur.github.io/next-gen-code-forge/scale-and-skeptics.html)**
    - Answering the pragmatic skeptic: *"What if SSH only syncs state, not TUI frames?"*
-   - Anthropic’s **Scion** (30,000 merges/day, 25M checkouts/day) vs. `jj`’s pluggable backend + `iroh-blobs` + Btrfs CoW
+   - Anthropic’s **Scion** (30,000 merges/day, 25M checkouts/day) vs. `jj` + `iroh-blobs` + Btrfs CoW—with an honest 5-point performance scorecard
    - Local macOS APFS `clonefile(2)` worktree tools (`clove.fast`, `lukeed/lane`) and how macOS fits as a peer
+   - Whether Iroh is essential: cryptographic delegation alternatives (**Biscuit, UCAN, SPIFFE + RFC 8693, OpenPubkey, DIDs**), transport alternatives (**HTTP/3 reverse tunnels, `tsnet`, OpenZiti, libp2p**), and why **Iroh + Biscuit** is still the best v1 first cut
 
 ---
 

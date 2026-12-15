@@ -158,7 +158,7 @@
         <pre><code>Accountable Human (SSO / Root Ed25519)
   &rarr; Bounded Task Capability (acme/api PR #412, 30m TTL, no prod secrets)
     &rarr; 1..N Ephemeral Agent Keys (Iroh EndpointId)</code></pre>
-        <p>Forking an agent 1,000 times before lunch creates zero org-chart bloat, zero <code>authorized_keys</code> churn, and zero VPN node sprawl—because every commit, BLAKE3 blob, and Rex transcript traces back to the single accountable human and the exact scope they delegated. Revoking that delegation or offboarding the human cuts off all 1,000 ephemeral instances simultaneously.</p>
+        <p>Forking an agent 1,000 times before lunch creates zero org-chart bloat, zero <code>authorized_keys</code> churn, and zero VPN node sprawl—because every commit, BLAKE3 blob, and Rex transcript traces back to the single accountable human and the exact scope they delegated. Revoking that delegation or offboarding the human cuts off all 1,000 ephemeral instances simultaneously. Concrete implementations—such as Rust-native <strong>Biscuit</strong> tokens, <strong>UCANs</strong>, or <strong>SPIFFE + OIDC Token Exchange</strong>—keep this delegation layer independent of any single network transport (<a href="./scale-and-skeptics.html#iroh-essential">see Deep Dive 03 &rarr;</a>).</p>
       </section>
 
       <section id="infisical">
