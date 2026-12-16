@@ -10,13 +10,13 @@ This repository hosts an architectural monograph examining how combining **Jujut
 
 ## Site Map & Reading Guide
 
-To keep the core thesis sharp and readable, the site is organized into a flagship overview essay plus three focused deep-dive companion pages:
+To welcome high-level readers without sacrificing engineering depth, the site separates a **plain-English Executive & Product Overview** (~5 min read, minimal jargon) from three focused **Technical Deep-Dive Companion Pages**:
 
-1. **[Core Overview Essay (`index.html`)](https://deepwatrcreatur.github.io/next-gen-code-forge/)**
-   - The accidental split between code hosting, remote execution, and overlay networking
-   - Unbundling SSH’s six responsibilities across QUIC, Iroh, Tailscale, and Rex (with Rex explicitly framed as a proprietary replaceable adapter)
-   - Three-category architecture taxonomy (**Security & Correctness Invariants**, **Product Objectives**, **Implementation Bets**) and **Staged Roadmap** (*Execution Authority First, Conditional Native Forge Second*)
-   - Ecosystem lineage, rival convergences (**Replit**, Entire, Scion), and engineering sharp edges
+1. **[Plain-Language Overview (`index.html`)](https://deepwatrcreatur.github.io/next-gen-code-forge/)** *(Start here — accessible to executives, PMs, and generalists)*
+   - Why GitHub-era tooling breaks under parallel AI coding agents
+   - The core idea in plain English (with a simple 3-box conceptual diagram)
+   - Six practical unlocks, the three-phase rollout (*Execution Authority First, Conditional Native Forge Second*), and a comparison against GitHub, **Replit**, **Entire**, and Anthropic’s **Scion**
+   - Non-negotiable guarantees vs. replaceable choices, plus *"Choose Your Depth"* links into the technical pages
 
 2. **[Deep Dive 01 — Identity, Delegated Authority & Context Hints (`identity-and-social-graph.html`)](https://deepwatrcreatur.github.io/next-gen-code-forge/identity-and-social-graph.html)**
    - The two-box identity gap in Google/Okta, Tailscale, and Infisical—and the **four-principal SOX delegation model** with bounded revocation semantics
@@ -37,6 +37,7 @@ To keep the core thesis sharp and readable, the site is organized into a flagshi
    - Local macOS APFS `clonefile(2)` worktree tools (`clove.fast`, `lukeed/lane`) and how macOS fits as a peer
    - Cryptographic delegation alternatives (**Biscuit, UCAN, SPIFFE + RFC 8693, OpenPubkey, DIDs**) and pluggable transports
    - Friendly comparison with **Entire (`@goentire`)** and **Replit**
+   - **Part 6 — Formal Technical Reference:** Unbundling SSH’s six jobs, formal Security & Correctness Invariants, engineering sharp edges, and the Ecosystem Lineage table
 
 5. **[Embedded Multi-Agent Deliberation Archive (`docs/discussions/`)](./docs/discussions/README.md)**
    - **[Discussion 01](./docs/discussions/01-architecture-and-essential-vs-opinionated-review.md):** Full 2-round, 5-seat `agent-roundtable` review (Codex CLI, Claude CLI, DeepSeek API, GitHub Copilot CLI, and Antigravity/Gemini) documenting genuine convergence, technical corrections, and preserved dissents.

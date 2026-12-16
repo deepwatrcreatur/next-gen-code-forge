@@ -18,9 +18,9 @@
       </a>
       <div class="nav-links">
         <a class="topbar-link" href="./index.html">Overview</a>
-        <a class="topbar-link" href="./identity-and-social-graph.html">Identity &amp; Social Graph</a>
-        <a class="topbar-link" href="./supply-chain-and-ci.html">Supply-Chain &amp; CI</a>
-        <a class="topbar-link current" href="./scale-and-skeptics.html">Scale &amp; Skeptics</a>
+        <a class="topbar-link" href="./identity-and-social-graph.html">Identity &amp; Governance</a>
+        <a class="topbar-link" href="./supply-chain-and-ci.html">Security &amp; Supply Chain</a>
+        <a class="topbar-link current" href="./scale-and-skeptics.html">Technical Deep Dive</a>
       </div>
       <div class="topbar-actions">
         <a class="topbar-link" href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">GitHub</a>
@@ -38,6 +38,7 @@
         <li><a href="#clove">3. Local CoW &amp; clove.fast (macOS)</a></li>
         <li><a href="#iroh-essential">4. Is Iroh Essential? Alternatives</a></li>
         <li><a href="#entire">5. Friendly Comparison: Entire</a></li>
+        <li><a href="#tech-ref">6. Formal Reference &amp; Sharp Edges</a></li>
       </ol>
       <hr class="toc-divider" />
       <p class="toc-title">Other Pages</p>
@@ -293,13 +294,136 @@
               <tr>
                 <td><strong>Compute topology</strong></td>
                 <td>Managed multi-region cloud Git network</td>
-                <td><span class="badge badge-yes">Symmetric BYO</span> Home workstations, on-prem GPUs &amp; cloud peers connect directly over Iroh QUIC / HTTP/3 with zero open ports and no <code>sshd</code></td>
+                <td><span class="badge badge-yes">Tiered BYO</span> Org Linux, home workstations, on-prem GPUs &amp; cloud peers over pluggable QUIC / HTTPS with zero open ports and no <code>sshd</code></td>
               </tr>
             </tbody>
           </table>
         </div>
 
         <p>In short, Entire proves the market appetite for making agent context and automated evaluation first-class citizens of a code host—just as <strong>Replit</strong> proves the appeal of unified snapshots and live previews in a browser-first, cloud-managed walled garden. A Post-SSH execution authority builds in the same spirit for existing, regulated, multi-contributor engineering teams—pushing downward into <strong>warm CoW MicroVMs, offline builds, four-principal SOX separation of duties, and tiered BYO-compute</strong>.</p>
+      </section>
+
+      <section id="tech-ref">
+        <h2><span class="sec-num">Part 6</span>Formal Technical Reference: Unbundling SSH, Invariants, Sharp Edges &amp; Lineage</h2>
+        <p>This reference consolidates the low-level protocol tables and engineering constraints moved off the executive overview so technical readers have every detail in one place.</p>
+
+        <h3>Unbundling SSH’s Six Responsibilities</h3>
+        <p>Note on <strong>Rex</strong> (Superlogical): built on the open-source <code>libghostty</code> core, <code>rex-server</code> and its native clients are <strong>proprietary/closed-source</strong>; this architecture treats Rex strictly as a replaceable terminal adapter with an open fallback PTY/session protocol, with containment enforced by the MicroVM boundary rather than by Rex.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>SSH Responsibility</th>
+                <th>QUIC</th>
+                <th>Iroh</th>
+                <th>Tailscale</th>
+                <th>Rex (Adapter)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1. Encrypted multiplexed transport</strong></td>
+                <td><span class="badge badge-yes">Yes</span> UDP + TLS 1.3</td>
+                <td><span class="badge badge-yes">Yes</span> Built on QUIC</td>
+                <td><span class="badge badge-yes">Yes</span> WireGuard L3</td>
+                <td><span class="badge badge-no">No</span> Delegates</td>
+              </tr>
+              <tr>
+                <td><strong>2. NAT traversal &amp; reachability</strong></td>
+                <td><span class="badge badge-no">No</span></td>
+                <td><span class="badge badge-yes">Yes</span> Hole-punch + relays</td>
+                <td><span class="badge badge-yes">Yes</span> WireGuard + DERP</td>
+                <td><span class="badge badge-partial">Via Tailscale</span></td>
+              </tr>
+              <tr>
+                <td><strong>3. Cryptographic peer identity</strong></td>
+                <td><span class="badge badge-partial">Needs PKI</span></td>
+                <td><span class="badge badge-yes">Yes</span> Ed25519 <code>EndpointId</code></td>
+                <td><span class="badge badge-yes">Yes</span> Node + SSO</td>
+                <td><span class="badge badge-no">No</span> Delegates</td>
+              </tr>
+              <tr>
+                <td><strong>4. Authorization &amp; revocation</strong></td>
+                <td><span class="badge badge-no">No</span></td>
+                <td><span class="badge badge-partial">Keys only</span></td>
+                <td><span class="badge badge-yes">Yes</span> ACLs &amp; SSO</td>
+                <td><span class="badge badge-no">No</span> Delegates</td>
+              </tr>
+              <tr>
+                <td><strong>5. Durable PTYs &amp; remote exec</strong></td>
+                <td><span class="badge badge-no">No</span></td>
+                <td><span class="badge badge-no">No</span></td>
+                <td><span class="badge badge-partial">Tailscale SSH</span></td>
+                <td><span class="badge badge-yes">Yes</span> Native + OSC 7501</td>
+              </tr>
+              <tr>
+                <td><strong>6. Blobs, files &amp; app subsystems</strong></td>
+                <td><span class="badge badge-partial">Framing only</span></td>
+                <td><span class="badge badge-yes">Yes</span> Per-ALPN + <code>iroh-blobs</code></td>
+                <td><span class="badge badge-no">BYO over IP</span></td>
+                <td><span class="badge badge-yes">Yes</span> <code>rex cp</code> / forward</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Formal Security &amp; Correctness Invariants (Category A)</h3>
+        <ol>
+          <li><strong>Credential &amp; release isolation:</strong> Untrusted code can neither read nor <em>cause the use of</em> release, publish, or ref-write authority except through a policy-mediated request; release artifacts build from clean, hermetic inputs—never warm caches.</li>
+          <li><strong>Complete mediation:</strong> Every effect crossing the sandbox boundary (interactive panes, PTY streams, blob transfers) passes through an enforcement point outside the sandbox—enforced by the VM/host boundary, not by a terminal adapter.</li>
+          <li><strong>Bounded delegation &amp; revocation:</strong> Every delegation carries an explicit scope, TTL, and maximum staleness bound; live streams close actively on expiry; partitioned hosts cap local work by lease expiry and fail closed on new privileged sessions, external secrets, and merges.</li>
+          <li><strong>Four-principal separation &amp; automation succession:</strong> <em>Policy Owner</em>, <em>Initiating Principal</em>, <em>Executing Workload</em>, and <em>Approving Principal</em> are distinct roles (the workload—and, where SOX policy requires, its delegator—never satisfies independent approval), with team succession for durable automation.</li>
+          <li><strong>Tested-tree integrity:</strong> The tree admitted or merged matches the exact tree validated under recorded inputs and policy, or is retested after integration.</li>
+          <li><strong>Evidence integrity:</strong> Signed receipts are audit evidence (not runtime enforcement) weighted by the trust tier of the issuing host.</li>
+        </ol>
+
+        <h3>Four Engineering Sharp Edges</h3>
+        <ol>
+          <li><strong>VM storage path &amp; <code>jj</code> wrapper:</strong> Firecracker consumes block devices (reflinked raw disk images / <code>dm-thin</code>); Cloud Hypervisor adds <code>virtio-fs</code>. Stock <code>jj workspace add</code> expects an empty directory, requiring an orchestrator wrapper plus out-of-band Change ID storage across Git round-trips.</li>
+          <li><strong>Revocation vs. offline autonomy:</strong> Offline-verifiable Biscuit/UCAN tokens trade instant global revocation for partition resilience; combine bounded TTLs with active stream termination and fail-closed admission rules.</li>
+          <li><strong>CoW &amp; host ops hygiene:</strong> High snapshot churn requires TTL garbage collection, quota management (accounting for Btrfs <code>qgroup</code> overhead), metadata balancing, and a managed worker agent so BYO-compute does not become an unmanaged ops tax.</li>
+          <li><strong>Pragmatic interop:</strong> Maintain Git-native Phase 1 compatibility, offer optional SSH/Tailscale transports for strict CISO L3 mandates, and keep SSH for universal break-glass access to third-party infrastructure.</li>
+        </ol>
+
+        <h3>Ecosystem Lineage: Converging Point Solutions</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Architectural Layer</th>
+                <th>Notable Real-World Precedents &amp; Voices</th>
+                <th>Role in This Architecture</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Durable terminals &amp; transport</strong></td>
+                <td>Rex (Superlogical), <code>rex-iroh</code>, Tailscale, Iroh</td>
+                <td>Decoupled PTY adapter over pluggable QUIC / HTTPS (+TCP fallback)</td>
+              </tr>
+              <tr>
+                <td><strong>Warm CoW &amp; agent-scale VCS</strong></td>
+                <td>Anthropic’s Scion, Jujutsu (<code>jj</code>), <code>clove.fast</code>, <code>lukeed/lane</code></td>
+                <td>Fast CoW MicroVMs + conflict-tolerant VCS &amp; content-addressed blobs</td>
+              </tr>
+              <tr>
+                <td><strong>Delegated identity &amp; governance</strong></td>
+                <td>Mike Hostetler (SOX framing), Biscuit/UCAN, Teleport, SPIFFE, Vercel OIDC (<code>@andrewqu</code>)</td>
+                <td>Four-principal, Proof-of-Possession bounded delegation chains</td>
+              </tr>
+              <tr>
+                <td><strong>Boundary secret &amp; TEE isolation</strong></td>
+                <td>Paradigm’s <code>iron-proxy</code> (<code>@mslipper</code>), Infisical <em>Agent Vault</em>, CautionHosting (<code>@antonlivaja</code>)</td>
+                <td>Externalized proxy mediation, MCP tool filtering &amp; measured enclave builds</td>
+              </tr>
+              <tr>
+                <td><strong>Context, triage &amp; next-gen forges</strong></td>
+                <td>Lauren Tan (<code>@poteto</code>), Entire (<code>@goentire</code>), Replit, Radicle, Tangled, Ehiko (<code>@akim_kern</code>)</td>
+                <td>Explicit org roles, admission quotas, automated evals &amp; optional blinded review</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <nav class="page-nav" aria-label="Page navigation">
