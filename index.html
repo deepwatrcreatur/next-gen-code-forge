@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>The Post-SSH Forge — Next-Generation Code Hosting for the AI Agent Era</title>
-  <meta name="description" content="A high-level overview of how unifying code hosting, fast isolated sandboxes, and human-accountable permissions turns passive code archives into live, forkable workspaces for AI-assisted software engineering." />
+  <title>The Workspace-Native Forge — Accountable, Forkable Workspaces for the AI Agent Era</title>
+  <meta name="description" content="A high-level overview of shifting the atomic unit of software engineering from a static text diff to an accountable, isolated, forkable workspace." />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -14,7 +14,7 @@
     <div class="topbar-inner">
       <a class="brand" href="./index.html">
         <span class="brand-dot" aria-hidden="true"></span>
-        <span>The Post-SSH Forge</span>
+        <span>The Workspace-Native Forge</span>
       </a>
       <div class="nav-links">
         <a class="topbar-link current" href="./index.html">Overview</a>
@@ -53,8 +53,8 @@
     <article>
       <header>
         <p class="kicker">Executive &amp; Product Overview &middot; Plain-Language Guide</p>
-        <h1>The Post-SSH Forge: Turning Code Hosts Into Live, Accountable Workspaces</h1>
-        <p class="subtitle">Today’s software platforms were built for one human editing one branch on one computer. When engineers supervise fleets of AI coding agents, we need a new foundation where code, fast isolated sandboxes, and human-accountable permissions work as one system.</p>
+        <h1>The Workspace-Native Forge: Turning Static Code Hosts Into Accountable, Forkable Workspaces</h1>
+        <p class="subtitle">GitHub made the <em>static text diff</em> the atomic unit of software collaboration. In an era of parallel AI coding agents, the essential restructuring is deeper than replacing SSH: it is making the <strong>governed, isolated, forkable workspace</strong> a first-class object.</p>
         <div class="meta">
           <span>By Anwer Khan</span>
           <span>&middot;</span>
@@ -72,10 +72,10 @@
       </header>
 
       <div class="callout teal">
-        <span class="callout-label">In Plain English — The Short Version</span>
-        <p><strong>The problem:</strong> GitHub stores dead text files, automated tests start cold from scratch, remote access relies on 1990s networking (SSH), and AI coding agents either inherit dangerous all-powerful developer keys or run as untraceable bots.</p>
-        <p><strong>The idea:</strong> Treat a <em>running, isolated workspace</em>—not just a static text diff—as the primary building block. Every AI agent runs inside a disposable, pre-warmed sandbox with zero stored secrets, under a short-lived permission chain tied back to an accountable human.</p>
-        <p><strong>How it starts:</strong> Without asking anyone to abandon GitHub on Day 1. Phase 1 attaches to existing Git repositories to deliver safe, forkable agent workspaces; deeper transport and hosting layers come only as real-world bottlenecks justify them.</p>
+        <span class="callout-label">In Plain English — The Essence</span>
+        <p><strong>The shift:</strong> Today’s platforms treat a code host as a dead file archive while bolting execution environments, VPNs, SSH servers, and saved credentials onto the outside. Even newer tools split in half: <em>forkable workspace</em> startups own sandboxes without owning the code host, while agent-native Git hosts like <strong>Entire</strong> own transcripts and reviews while outsourcing execution to external CI runners (Buildkite, Depot) and local laptops.</p>
+        <p><strong>The idea:</strong> Make a <em>running, isolated, human-accountable workspace</em> the primary unit. Code state, pre-warmed build caches, execution sandboxes, and short-lived permissions move together—so SSH, cold CI, and ambient secret leaks fade away as natural consequences.</p>
+        <p><strong>How it starts:</strong> Without asking anyone to abandon GitHub on Day 1. Phase 1 attaches to existing Git repositories to deliver safe, forkable agent workspaces; deeper VCS, transport, and hosting layers follow only as real bottlenecks justify them.</p>
       </div>
 
       <section id="s1">
@@ -101,7 +101,7 @@
 
         <figure class="diagram">
           <svg viewBox="0 0 760 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="simple-arch-title simple-arch-desc">
-            <title id="simple-arch-title">High-Level Architecture of the Post-SSH Forge</title>
+            <title id="simple-arch-title">High-Level Architecture of the Workspace-Native Forge</title>
             <desc id="simple-arch-desc">Three-step conceptual diagram: Accountable Human delegates a bounded task through the Control Plane, which issues short-lived scoped access and audit receipts, to an Isolated Warm Sandbox holding zero raw secrets while an external Policy Proxy mediates any approved API calls.</desc>
             <defs>
               <marker id="arr-main" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
@@ -230,8 +230,14 @@
               <tr>
                 <td><strong>Agent-Aware Git Host</strong></td>
                 <td><strong>Entire</strong> (<code>@goentire</code>)</td>
-                <td>Captures AI transcripts &amp; automated review evals in Git</td>
-                <td>Extends beyond saved transcripts into live isolated sandboxes, offline builds, and human-delegated security</td>
+                <td>Captures AI transcripts (<em>Checkpoints</em>) &amp; automated review evals (<em>Trails</em>) in Git</td>
+                <td>Leaves execution to external CI (Buildkite, Depot) &amp; local machines; our model unifies live isolated sandboxes and four-principal security directly with code</td>
+              </tr>
+              <tr>
+                <td><strong>Forkable Sandbox Platforms</strong></td>
+                <td>Modal, Daytona, E2B</td>
+                <td>Fast, disposable cloud sandboxes &amp; snapshots for agents</td>
+                <td>Own execution without owning VCS semantics, human-rooted four-principal governance, or an open code host</td>
               </tr>
               <tr>
                 <td><strong>Hyperscale Internal VCS</strong></td>

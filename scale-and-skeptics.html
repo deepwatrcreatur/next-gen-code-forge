@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Agent-Scale VCS, Anthropic’s Scion &amp; Pragmatic Skeptics — The Post-SSH Forge</title>
+  <title>Protocols, Storage, Scion &amp; Technical Reference — The Workspace-Native Forge</title>
   <meta name="description" content="Deep Dive 03: Answering the SSH state-sync skeptic, comparing Iroh + Jujutsu + Btrfs CoW with Anthropic’s Scion, and evaluating local macOS APFS CoW tools like clove.fast." />
   <link rel="stylesheet" href="./styles.css" />
 </head>
@@ -14,7 +14,7 @@
     <div class="topbar-inner">
       <a class="brand" href="./index.html">
         <span class="brand-dot" aria-hidden="true"></span>
-        <span>The Post-SSH Forge</span>
+        <span>The Workspace-Native Forge</span>
       </a>
       <div class="nav-links">
         <a class="topbar-link" href="./index.html">Overview</a>
@@ -51,7 +51,7 @@
 
     <article>
       <header>
-        <p class="breadcrumb"><a href="./index.html">The Post-SSH Forge</a> / Deep Dive 03</p>
+        <p class="breadcrumb"><a href="./index.html">The Workspace-Native Forge</a> / Deep Dive 03</p>
         <p class="kicker">Deep Dive 03 &middot; Transport Pragmatism &amp; Hyperscale VCS</p>
         <h1>Agent-Scale VCS, Anthropic’s Scion &amp; Pragmatic Skeptics</h1>
         <p class="subtitle">Answering the senior engineer who thinks SSH is fine for state sync, mapping what Iroh + Jujutsu + Btrfs CoW solves compared to Anthropic’s Scion, and placing macOS APFS worktree tools like <code>clove.fast</code> in the stack.</p>
@@ -259,7 +259,7 @@
           <li><strong>Frictionless Git adoption:</strong> Meeting developers directly inside their existing Git repos and local CLIs (Claude Code, Gemini CLI, Cursor) makes onboarding effortless.</li>
         </ul>
 
-        <p>Precisely because Entire executes so cleanly on the <em>agent-context and Git-forge layer</em>, comparing it side by side clarifies where a <strong>Post-SSH Forge</strong> pushes a layer deeper—into execution sandboxing, VCS semantics, transport, and human-rooted governance:</p>
+        <p>Precisely because Entire executes so cleanly as the <em>system of record for agent intent</em>—while deliberately <strong>leaving out the execution environment</strong> (relying on external CI runners like Buildkite and Depot, plus local developer Git worktrees)—comparing it side by side clarifies the gap between the two halves of the current ecosystem. Today, “forkable workspace” startups (Modal, Daytona, E2B) own sandboxes without owning a code host or VCS semantics, while Entire owns agent intent and reviews without owning sandboxed execution. A <strong>Workspace-Native Forge</strong> closes that exact split:</p>
 
         <div class="table-wrap">
           <table>
@@ -433,7 +433,7 @@
         </a>
         <a class="next" href="./index.html">
           <span class="page-nav-dir">Back to Start &rarr;</span>
-          <span class="page-nav-title">The Post-SSH Forge (Core Overview)</span>
+          <span class="page-nav-title">The Workspace-Native Forge (Overview)</span>
         </a>
       </nav>
 

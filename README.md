@@ -1,10 +1,10 @@
-# The Post-SSH Forge
+# The Workspace-Native Forge
 
-**Unifying Code Hosting, Copy-on-Write Sandboxes, and Peer-to-Peer Agent Sessions**
+**Turning Static Code Hosts Into Accountable, Forkable Workspaces**
 
 > **Read the live multi-page architecture site:** [https://deepwatrcreatur.github.io/next-gen-code-forge/](https://deepwatrcreatur.github.io/next-gen-code-forge/)
 
-This repository hosts an architectural monograph examining how combining **Jujutsu (`jj`)**, **Btrfs copy-on-write workspaces**, **Rex’s persistent terminal server**, and **Iroh’s QUIC networking** turns a passive Git host into a live, distributed execution fabric—with human-rooted delegated identity and social authority built into the platform.
+GitHub made the *static text diff* the atomic unit of software collaboration. This monograph explores the next atomic unit for the AI agent era: a **governed, isolated, forkable workspace** where source history (`jj`/Git), pre-warmed copy-on-write MicroVMs, durable terminal adapters (Rex/open fallback), pluggable QUIC/HTTPS transport (Iroh/HTTP-3), and four-principal human-rooted permissions operate as one coherent contract.
 
 ---
 
