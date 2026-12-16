@@ -204,6 +204,42 @@
           </table>
         </div>
         <p><em>Trade-off note:</em> Zero-internet offline builds carry a real build-system cost—Cargo, npm, and Go module resolution normally expect network access, so offline builds require pre-vendored or pre-fetched dependency caches.</p>
+
+        <h3 id="nixci-wif">Ecosystem Signal: NixCI Workload Identity Federation &amp; The Issuer-Side Gap</h3>
+        <p>The move away from static CI and cache tokens is accelerating across specialized build ecosystems too. A timely example is <strong>NixCI</strong> adding OIDC Workload Identity Federation for its leader APIs and binary caches:</p>
+
+        <aside class="x-thread" aria-label="Post by Tom Sydney Kerckhove on NixCI Workload Identity Federation">
+          <div class="x-thread-header">
+            <a class="x-author" href="https://x.com/kerckhove_ts/status/2132920776399396916" target="_blank" rel="noopener">
+              <div class="x-avatar" aria-hidden="true">TK</div>
+              <div class="x-author-meta">
+                <span class="x-name">Tom Sydney Kerckhove</span>
+                <span class="x-handle">@kerckhove_ts &middot; NixCI</span>
+              </div>
+            </a>
+            <a href="https://x.com/kerckhove_ts/status/2132920776399396916" target="_blank" rel="noopener" aria-label="View original post on X">
+              <svg class="x-logo" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+            </a>
+          </div>
+          <div class="x-posts">
+            <div class="x-post">
+              <div class="x-post-rail">
+                <span class="x-post-num">1</span>
+                <span class="x-post-line"></span>
+              </div>
+              <div class="x-post-body">
+                <p><strong>NixCI is getting workload identity federation</strong>—adding hardened OIDC resource-server verification (<code>OIDC.Federation.authenticate</code>, rejecting unsigned and symmetric <code>HS*</code> tokens) so builds and caches authenticate with short-lived federated assertions instead of static secrets.</p>
+              </div>
+            </div>
+          </div>
+          <div class="x-thread-footer">
+            <span>Ecosystem Validation &middot; Nix Build &amp; Cache Federation</span>
+            <a class="x-thread-link" href="https://x.com/kerckhove_ts/status/2132920776399396916" target="_blank" rel="noopener">View post on X &rarr;</a>
+          </div>
+        </aside>
+
+        <p>Alongside <strong><code>nixbuild.net</code></strong> (which already pairs OIDC federation with <strong>Biscuit</strong> authorization policies in the Nix ecosystem), NixCI’s work validates eliminating long-lived CI and cache keys. It also exposes the <strong>issuer-side ceiling</strong> that no downstream verifier can solve alone: NixCI is a <em>token verifier</em>. When upstream is standard GitHub Actions OIDC, NixCI receives a coarse, workflow-scoped bearer JWT—proving which repository workflow ran, not which accountable human initiated or approved a delegated agent task, and still vulnerable to bearer replay if leaked before expiry.</p>
+        <p>Rather than competing with systems like NixCI or Attic caches, a <strong>Workspace-Native Forge</strong> (or its Phase 1 Execution Authority) acts as a stronger upstream <strong>four-principal OIDC and Biscuit issuer</strong>—feeding NixCI, binary caches, Infisical, and cloud IAM richer, Proof-of-Possession-bound assertions that bind the exact workspace digest to a human-rooted delegation chain.</p>
       </section>
 
       <section id="worm-loop">

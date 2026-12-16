@@ -28,7 +28,7 @@ To welcome high-level readers without sacrificing engineering depth, the site se
 3. **[Deep Dive 02 — Supply-Chain Security, BYO-Compute & The npm Ecosystem (`supply-chain-and-ci.html`)](https://deepwatrcreatur.github.io/next-gen-code-forge/supply-chain-and-ci.html)**
    - Why naive persistent self-hosted runners worsen CI compromises (`tj-actions`, Shai-Hulud, `pull_request_target`)
    - CoW + MicroVM defenses, **Threat & Failure-Mode Matrix**, four compute trust tiers (*owner-protects-self* vs. *forge-distrusts-host*), clean hermetic release builds, Proof-of-Possession tokens, Paradigm’s `iron-proxy`, and CautionHosting-style TEE attestation
-   - Fair comparison against a well-configured composable incumbent (SHA-pinned GitHub Actions + RunsOn + StepSecurity Harden-Runner, crediting its `tj-actions` detection)
+   - Fair comparison against a well-configured composable incumbent (SHA-pinned GitHub Actions + RunsOn + StepSecurity Harden-Runner, crediting its `tj-actions` detection), plus the **NixCI Workload Identity Federation** (`@kerckhove_ts`) and `nixbuild.net` OIDC/Biscuit issuer-vs.-verifier analysis
    - Breaking the Shai-Hulud worm loop, honest limits (`xz-utils` / runtime payloads), and whether npm is redeemable
 
 4. **[Deep Dive 03 — Agent-Scale VCS, Anthropic’s Scion & Pragmatic Skeptics (`scale-and-skeptics.html`)](https://deepwatrcreatur.github.io/next-gen-code-forge/scale-and-skeptics.html)**
@@ -36,7 +36,7 @@ To welcome high-level readers without sacrificing engineering depth, the site se
    - Anthropic’s **Scion** vs. `jj` + CoW + `iroh-blobs`—with a qualitative assessment and 3-system comparative benchmark plan
    - Local macOS APFS `clonefile(2)` worktree tools (`clove.fast`, `lukeed/lane`) and how macOS fits as a peer
    - Cryptographic delegation alternatives (**Biscuit, UCAN, SPIFFE + RFC 8693, OpenPubkey, DIDs**) and pluggable transports
-   - Friendly comparison with **Entire (`@goentire`)** and **Replit**
+   - Friendly comparison with **Entire (`@goentire`)** and **Replit**, including the **four consequential seams** that remain when buying a code host and sandbox/CI provider separately
    - **Part 6 — Formal Technical Reference:** Unbundling SSH’s six jobs, formal Security & Correctness Invariants, engineering sharp edges, and the Ecosystem Lineage table
 
 5. **[Embedded Multi-Agent Deliberation Archive (`docs/discussions/`)](./docs/discussions/README.md)**
