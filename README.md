@@ -17,7 +17,7 @@ To keep the core thesis sharp and readable, the site is organized into a flagshi
    - Unbundling SSH’s six responsibilities across QUIC, Iroh, Tailscale, and Rex
    - Why a code forge becomes Iroh’s missing control plane (SVG architecture diagram)
    - Collapsing the forge and the sandbox with `jj` + Btrfs CoW
-   - Six emergent possibilities, market summary, and four engineering sharp edges
+   - Six emergent possibilities, market summary, **essential invariants vs. opinionated bets**, ecosystem lineage, and four engineering sharp edges
 
 2. **[Deep Dive 01 — Identity, Delegated Authority & The Social Graph (`identity-and-social-graph.html`)](https://deepwatrcreatur.github.io/next-gen-code-forge/identity-and-social-graph.html)**
    - The two-box identity gap in Google/Okta, Tailscale, and Infisical—and the missing third primitive

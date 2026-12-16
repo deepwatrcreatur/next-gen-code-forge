@@ -347,6 +347,53 @@
           <span>Read Supply-Chain &amp; CI &rarr;</span>
         </a>
 
+        <h3>What’s Structurally Essential vs. What’s an Opinionated Bet</h3>
+        <p>Several groups across the industry are attacking slices of this problem independently, and a viable “composable incumbent” convergence (GitHub or Entire + cloud MicroVMs + <code>iron-proxy</code> + SPIFFE/Infisical) is genuinely plausible. Aside from <strong>Entire</strong> and Anthropic’s internal <strong>Scion</strong>, however, few efforts are rethinking the code host itself—leaving security and latency seams between every stitched-together vendor. To stay intellectually honest, this document explicitly separates <strong>structural invariants</strong> (steps forward almost any winning post-2026 stack must take) from our <strong>opinionated design bets</strong>:</p>
+        <p><strong>Structurally essential invariants:</strong> (1) zero ambient long-lived secrets in dev/CI sandboxes; (2) human-rooted delegated accountability rather than machine keys or ephemeral bot accounts; (3) warm, disposable, egress-restricted sandboxes; (4) content-addressed, hash-pinned build inputs; and (5) structured triage and organizational/domain authority signals for high-volume agent output.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Design Dimension</th>
+                <th>Our Opinionated Bet</th>
+                <th>Viable Rival Convergence</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Platform shape</strong></td>
+                <td>Unified forge owning identity, work graph &amp; execution fabric</td>
+                <td>Composable best-of-breed SaaS glued via SPIFFE/OIDC/MCP</td>
+              </tr>
+              <tr>
+                <td><strong>Transport</strong></td>
+                <td>Pluggable QUIC with <strong>Iroh + Biscuit</strong> as local-first v1</td>
+                <td>Cloud-edge outbound HTTP/3 reverse tunnels or Tailscale (no P2P)</td>
+              </tr>
+              <tr>
+                <td><strong>Version control</strong></td>
+                <td><strong>Jujutsu (<code>jj</code>)</strong> + Btrfs CoW + <code>iroh-blobs</code></td>
+                <td>Git + Checkpoints (Entire) or server-only VFS (Scion)</td>
+              </tr>
+              <tr>
+                <td><strong>Developer UX</strong></td>
+                <td>Durable terminal-native PTYs (<strong>Rex</strong> / <code>libghostty</code>)</td>
+                <td>Browser-first or IDE-native agent canvases where PTYs fade out</td>
+              </tr>
+              <tr>
+                <td><strong>Compute model</strong></td>
+                <td>Symmetric <strong>BYO-compute</strong> (homelabs, on-prem GPUs, cloud)</td>
+                <td>Fully managed cloud-only sandboxes (zero host/Btrfs ops)</td>
+              </tr>
+              <tr>
+                <td><strong>Social ranking</strong></td>
+                <td>Guardrailed <strong>Dual Authority Graph</strong> (org chart + SNA)</td>
+                <td>Explicit-only <code>CODEOWNERS</code> + evals + blinded review (Ehiko)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
         <h3>Four Engineering Sharp Edges to Plan Around</h3>
         <ol>
           <li><strong><code>jj workspace</code> + Btrfs CoW wrapper:</strong> Stock <code>jj workspace add</code> expects an empty directory, requiring a thin workspace daemon to snapshot subvolumes, wire <code>.jj</code> metadata, and automate <code>jj workspace update-stale</code>.</li>
