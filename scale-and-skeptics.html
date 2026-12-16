@@ -37,6 +37,7 @@
         <li><a href="#scion">2. Anthropic’s Scion &amp; Scorecard</a></li>
         <li><a href="#clove">3. Local CoW &amp; clove.fast (macOS)</a></li>
         <li><a href="#iroh-essential">4. Is Iroh Essential? Alternatives</a></li>
+        <li><a href="#entire">5. Friendly Comparison: Entire</a></li>
       </ol>
       <hr class="toc-divider" />
       <p class="toc-title">Other Pages</p>
@@ -58,15 +59,14 @@
           <span>&middot;</span>
           <span>December 2026</span>
           <span>&middot;</span>
-          <span>9 min read</span>
+          <span>11 min read</span>
         </div>
         <div class="meta-tags">
           <span class="tag">ssh</span>
           <span class="tag">scion</span>
+          <span class="tag">entire</span>
           <span class="tag">jujutsu</span>
-          <span class="tag">iroh-blobs</span>
           <span class="tag">biscuit</span>
-          <span class="tag">spiffe</span>
           <span class="tag">clove.fast</span>
         </div>
       </header>
@@ -246,6 +246,60 @@
           <span class="callout-label">Why Iroh + Biscuit Is Still the Best First Cut (v1)</span>
           <p>For a v1 prototype or startup build, <strong>Iroh + Biscuit</strong> is the fastest, lowest-glue stack available: one Rust ecosystem gives you NAT traversal (with public relays out of the box—no global edge POP fleet to operate on Day 1), ALPN QUIC multiplexing, resumable BLAKE3 <code>iroh-blobs</code>, <code>iroh-gossip</code>, and existing <code>rex-iroh</code> compatibility. Putting <strong>Biscuit</strong> (or SPIFFE/OIDC) inside the handshake from Day 1 ensures that v2 can seamlessly add <strong>outbound HTTP/3 reverse tunnels</strong> for strict corporate firewalls—making transport pluggable without ever rewriting your identity, <code>jj</code>, or sandbox layers.</p>
         </div>
+      </section>
+
+      <section id="entire">
+        <h2><span class="sec-num">Part 5</span>Friendly Comparison: Entire (<code>@goentire</code>) &amp; Where We Go Beyond</h2>
+        <p>Among next-generation code hosts built explicitly for the agent era, <strong>Entire</strong> (<code>entire.io</code> / <code>@goentire</code>, founded by former GitHub CEO Thomas Dohmke) is one of the strongest validations of this overall direction. Its team rightly recognized that GitHub’s static-diff model breaks when AI agents write and iterate at high speed—and deserves genuine credit for four well-crafted ideas:</p>
+        <ul>
+          <li><strong>Checkpoints &amp; institutional memory:</strong> Entire’s open-source CLI hooks smoothly into local Git workflows (<code>entire rewind</code>, <code>entire resume</code>, <code>entire explain</code>) to bind code diffs with prompts, tool calls, transcripts, and token usage—indexing them into <em>Entire Graph</em> / <em>Entire Brain</em> so reasoning no longer evaporates into terminal scrollback.</li>
+          <li><strong>Trails (rethinking Pull Requests):</strong> Recognizing that chronological PR comment threads collapse under multi-agent iteration, Entire replaces PRs with <em>Trails</em> backed by specialized review agents and automated evaluation gates.</li>
+          <li><strong>Globally distributed Git hosting:</strong> Multi-region Git infrastructure (US, EU, India, Australia) engineered specifically to absorb high-frequency agent clone/push traffic without rate-limiting bottlenecks.</li>
+          <li><strong>Frictionless Git adoption:</strong> Meeting developers directly inside their existing Git repos and local CLIs (Claude Code, Gemini CLI, Cursor) makes onboarding effortless.</li>
+        </ul>
+
+        <p>Precisely because Entire executes so cleanly on the <em>agent-context and Git-forge layer</em>, comparing it side by side clarifies where a <strong>Post-SSH Forge</strong> pushes a layer deeper—into execution sandboxing, VCS semantics, transport, and human-rooted governance:</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Dimension</th>
+                <th>Entire (<code>@goentire</code>)</th>
+                <th>How the Post-SSH Forge Goes Beyond</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Checkpoints vs. live execution</strong></td>
+                <td>Versioned transcripts &amp; file diffs in Git (inspect, rewind, resume locally)</td>
+                <td><span class="badge badge-yes">Live Sandboxes</span> Pairs transcripts with warm Btrfs CoW snapshots, offline MicroVMs &amp; durable Rex PTYs—fork a live agent with compiled binaries intact</td>
+              </tr>
+              <tr>
+                <td><strong>VCS &amp; conflict handling</strong></td>
+                <td>Standard Git compatibility across multi-region cloud hosting</td>
+                <td><span class="badge badge-yes">Agent-Native</span> <code>jj</code> immutable Change IDs, first-class conflict commits &amp; BLAKE3 <code>iroh-blobs</code> warm caching</td>
+              </tr>
+              <tr>
+                <td><strong>Identity &amp; supply-chain security</strong></td>
+                <td>Treats agents &amp; humans as collaborative peers; local CLI hooks on developer machines</td>
+                <td><span class="badge badge-yes">SOX &amp; Isolated</span> Humans remain the unit of management via PoP/Biscuit delegation chains, offline MicroVMs &amp; boundary proxies (<code>iron-proxy</code> / Infisical)</td>
+              </tr>
+              <tr>
+                <td><strong>Review &amp; social authority</strong></td>
+                <td><em>Trails</em> automated review agents &amp; technical eval gates</td>
+                <td><span class="badge badge-yes">Technical + Social</span> Pairs automated evals with a Dual Authority Graph (formal org chart + subsystem SNA) for multiplayer tie-breaking &amp; anti-slop triage</td>
+              </tr>
+              <tr>
+                <td><strong>Compute topology</strong></td>
+                <td>Managed multi-region cloud Git network</td>
+                <td><span class="badge badge-yes">Symmetric BYO</span> Home workstations, on-prem GPUs &amp; cloud peers connect directly over Iroh QUIC / HTTP/3 with zero open ports and no <code>sshd</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>In short, Entire proves the market appetite for making agent context and automated evaluation first-class citizens of a code host. A Post-SSH Forge builds in the same spirit—and extends it downward into <strong>warm CoW execution, offline MicroVM supply-chain defense, human-delegated SOX authority, and symmetric BYO-compute</strong>.</p>
       </section>
 
       <nav class="page-nav" aria-label="Page navigation">
