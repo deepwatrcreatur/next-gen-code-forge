@@ -84,7 +84,7 @@
           <p>None of those incumbents natively issue <strong>human-rooted, task-scoped delegation</strong>: a short-lived cryptographic chain binding <em>Accountable Human</em> (Alice) &rarr; <em>Specific Work Object</em> (<code>acme/payments</code> PR #412) &rarr; <em>Bounded Constraints</em> (write to this branch only, read-only staging DB, 20-minute TTL) &rarr; <em>Disposable Software</em> (Agent fork #37 of 1,000). Google/Okta doesn’t know PR #412; Tailscale only knows the host; Infisical only knows the secret being requested.</p>
         </div>
 
-        <p>In fact, “identity” inside a next-generation code host spans <strong>three distinct layers</strong> that must work together without blurring into one another: <strong>(1) Transport Identity</strong> (Iroh Ed25519 keys on the wire), <strong>(2) Hard Authorization &amp; Delegation</strong> (SOX-auditable permissions rooted in accountable humans), and <strong>(3) Epistemic &amp; Social Authority</strong> (whose judgment, domain expertise, and PRs should carry weight in multiplayer collaboration).</p>
+        <p>In fact, “identity” inside a next-generation execution platform spans <strong>three distinct layers</strong> that must work together without blurring into one another: <strong>(1) Transport Identity</strong> (QUIC/mTLS keys on the wire), <strong>(2) Hard Authorization &amp; Delegation</strong> (bounded, four-principal permissions supporting SOX change control), and <strong>(3) Organizational &amp; Path Context</strong> (explicit roles plus strictly advisory, ephemeral reviewer context for multiplayer coordination and triage).</p>
       </section>
 
       <section id="hostetler">
@@ -154,11 +154,48 @@
           </div>
         </aside>
 
-        <p>A Post-SSH Forge turns that principle directly into wire-level cryptography:</p>
-        <pre><code>Accountable Human (SSO / Root Ed25519)
-  &rarr; Bounded Task Capability (acme/api PR #412, 30m TTL, no prod secrets)
-    &rarr; 1..N Ephemeral Agent Keys (Iroh EndpointId)</code></pre>
-        <p>Forking an agent 1,000 times before lunch creates zero org-chart bloat, zero <code>authorized_keys</code> churn, and zero VPN node sprawl—because every commit, BLAKE3 blob, and Rex transcript traces back to the single accountable human and the exact scope they delegated. Revoking that delegation or offboarding the human cuts off all 1,000 ephemeral instances simultaneously. Concrete implementations—such as Rust-native <strong>Biscuit</strong> tokens, <strong>UCANs</strong>, or <strong>SPIFFE + OIDC Token Exchange</strong>—keep this delegation layer independent of any single network transport (<a href="./scale-and-skeptics.html#iroh-essential">see Deep Dive 03 &rarr;</a>).</p>
+        <p>A Post-SSH Forge turns that principle into a <strong>four-principal authorization model</strong> rather than collapsing every action onto one engineer’s live key (which would break both SOX separation of duties—if Alice approves her own agent’s PR—and scheduled automation when an employee leaves):</p>
+        <pre><code>Policy Owner (team/role with succession)
+  &rarr; Initiating Principal (human, scheduler, or event)
+    &rarr; Executing Workload (1..N ephemeral PoP-bound agent keys; never approves its own output)
+      &rarr; Approving Principal (independent reviewer per repo policy)</code></pre>
+        <p>Forking an agent 1,000 times before lunch creates zero org-chart bloat, zero <code>authorized_keys</code> churn, and zero VPN node sprawl. Concrete implementations—such as <strong>Biscuit</strong> tokens (with explicit third-party blocks or UCAN-style audience chains for offline child re-delegation, since Biscuit checks accumulate), or <strong>SPIFFE + OIDC Token Exchange (RFC 8693)</strong>—keep this delegation layer independent of any single network transport (<a href="./scale-and-skeptics.html#iroh-essential">see Deep Dive 03 &rarr;</a>). Note that this model <em>supports</em> SOX change-control evidence rather than claiming turnkey compliance on its own.</p>
+
+        <h3>Bounded Revocation &amp; Disconnected Semantics</h3>
+        <p>Offline-verifiable delegation and instantaneous global revocation cannot both hold during a network partition: a disconnected host cannot learn of a revocation until it reconnects. Effective revocation latency is therefore explicitly bounded by <strong>token TTL + maximum policy staleness</strong>, with active termination of open QUIC streams on expiry and distinct disconnected rules:</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Operation</th>
+                <th>Behavior Under Network Partition / Expiry</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Continue isolated local computation</strong></td>
+                <td>Permitted under a bounded existing lease until TTL expiry</td>
+              </tr>
+              <tr>
+                <td><strong>Active terminal / QUIC streams</strong></td>
+                <td>Actively closed when lease expires (never checked only at handshake)</td>
+              </tr>
+              <tr>
+                <td><strong>New privileged session or workspace fork</strong></td>
+                <td>Fail closed — requires fresh authoritative authorization</td>
+              </tr>
+              <tr>
+                <td><strong>External secret / API proxy access</strong></td>
+                <td>Fail closed — requires online policy verification</td>
+              </tr>
+              <tr>
+                <td><strong>Merge, publish, sign, or promote shared state</strong></td>
+                <td>Fail closed — requires current online control-plane authority</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Likewise, Proof-of-Possession (binding tokens to the peer’s keypair) stops a copied credential from being replayed from another host, <strong>not</strong> misuse in place if an attacker achieves RCE inside the process holding that key—which is why untrusted code must still be confined by an external VM and policy proxy.</p>
       </section>
 
       <section id="infisical">
@@ -209,7 +246,7 @@
       </section>
 
       <section id="social-graph">
-        <h2><span class="sec-num">Part 4</span>Expanding Identity Into a Dual Authority Graph: Solving Multiplayer Agent Blindness</h2>
+        <h2><span class="sec-num">Part 4</span>Declared Org Context &amp; Ephemeral Path Hints: Solving Multiplayer Agent Blindness</h2>
         <p>Hard authorization tells an agent what it is <em>permitted</em> to touch. In multiplayer engineering—when bots collaborate in group threads or negotiate across teams—a second identity problem emerges: <strong>whose input should carry epistemic weight?</strong></p>
 
         <aside class="x-thread" aria-label="Interview lineage from Lauren Tan on multiplayer agent identity">
@@ -248,41 +285,39 @@
           </div>
         </aside>
 
-        <p>In flat chat tools like Slack, solving this is brittle because chat messages have no structured, verifiable graph of ownership. Inside a Post-SSH Forge, the platform naturally builds a <strong>Dual Authority Graph</strong>:</p>
+        <p>In flat chat tools like Slack, solving this is brittle because chat messages have no structured, verifiable graph of ownership. Inside a code-aware platform, the recommended <strong>Phase 1–2 baseline</strong> leads strictly with <strong>explicit, declared context</strong>—not algorithmic reputation scores:</p>
         <ul>
-          <li><strong>Formal Authority (Declared):</strong> Org chart and reporting lines (synced from SSO/HRIS), explicit <code>CODEOWNERS</code>, module stewards, security approvers, and declared product roles.</li>
-          <li><strong>Inferred Epistemic Authority (Social Network Analysis):</strong> Formal org charts go stale and routinely miss who <em>actually</em> owns a subsystem. Because the forge owns the <code>jj</code> history, code-review graph, and merge outcomes, it can compute a <strong>subsystem-scoped authority score</strong> (EigenTrust / PageRank seeded by core maintainers) per <code>(human, path)</code> pair—reflecting whose reviews catch real bugs, whose commits survive without reverts, and whose delegated agents land clean work.</li>
+          <li><strong>Declared Formal Roles &amp; Ownership (Phase 1–2 Baseline):</strong> Org chart and reporting lines (synced from SSO/HRIS), explicit <code>CODEOWNERS</code>, module stewards, security approvers, and declared product roles.</li>
+          <li><strong>Ephemeral Path-Scoped Context Hints (Deferred Phase 3 Research):</strong> To help answer <em>“who has recent context on this path?”</em> when <code>CODEOWNERS</code> is coarse, a Phase 3 research layer can compute <strong>on-demand, time-decaying reviewer suggestions</strong> strictly from repository history the viewer can already access—showing its underlying evidence, never persisted as an employee profile, and structurally unable to grant, deny, or gate access.</li>
         </ul>
 
-        <p>When Alice’s agent negotiates with Ian’s agent over Iroh, every message and proposal arrives cryptographically bound to structured authority metadata—reconciling Lauren Tan’s multiplayer problem with Mike Hostetler’s human-accountability principle without ever putting a bot on the org chart:</p>
+        <p>When Alice’s agent negotiates with Ian’s agent, every message and proposal arrives bound to explicit organizational and delegation metadata—reconciling Lauren Tan’s multiplayer problem with Mike Hostetler’s human-accountability principle without putting a bot on the org chart or building a surveillance score:</p>
 
         <pre><code>{
   "delegated_by": "ian@acme.com",
-  "formal_roles": ["Head of Product", "Approver:billing/spec"],
-  "inferred_domain_authority": { "billing/": 0.92, "storage/": 0.08 },
+  "declared_roles": ["Head of Product", "CODEOWNER:billing/spec"],
+  "recent_path_context": { "billing/": "14 merged PRs (last 90d)" },
   "delegation_scope": "advisory-negotiation (cannot approve merge)"
 }</code></pre>
 
-        <p>The harness no longer guesses hierarchy from prose: it weights Ian heavily on product requirements, defers on <code>storage/</code> architecture to the 0.95-authority Staff Engineer, treats an uncredentialed passing comment as a question rather than an override, and <strong>escalates to humans automatically when two high-authority principals disagree</strong>.</p>
+        <p><strong>Considered and Rejected — Persisted Per-Person Inferred Authority Scoring:</strong> An earlier revision of this monograph proposed a persisted “Dual Authority Graph” computing EigenTrust/PageRank scores per <code>(human, subsystem)</code> pair. Following our <a href="https://github.com/deepwatrcreatur/next-gen-code-forge/blob/main/docs/discussions/01-architecture-and-essential-vs-opinionated-review.md" target="_blank" rel="noopener">multi-agent architecture review</a>, persisted per-person scoring was removed from the architecture for five concrete reasons: (1) computing and routing work by a per-person score triggers GDPR profiling, works-council, and legal-discoverability liabilities even if hidden from the UI; (2) employee “opt-in” is weak consent under employment power dynamics; (3) signed authority scores launder prompt injection when a senior engineer’s agent is compromised; (4) historical graphs entrench early incumbents and invite collusion rings; and (5) building inferred scores over redacted transcripts creates an irreconcilable retention-vs.-surveillance tension.</p>
       </section>
 
       <section id="pr-triage">
-        <h2><span class="sec-num">Part 5</span>Automated PR Triage &amp; The Hard-vs-Soft Authority Guardrail</h2>
-        <p>That exact authority graph directly addresses one of the most urgent problems in modern software hosting: <strong>automated ranking and triage of incoming code contributions</strong>. AI has collapsed the cost of generating a plausible-looking PR to near zero while human reviewer bandwidth stayed fixed—creating both the open-source AI-slop flood and Anthropic’s 30,000-merges/day review bottleneck.</p>
-        <p>A forge can score incoming PRs and <code>jj</code> changes across three orthogonal signals:</p>
+        <h2><span class="sec-num">Part 5</span>Automated PR Triage &amp; The Hard-vs-Soft Boundary</h2>
+        <p>Addressing the open-source AI-slop flood and high-velocity review bottlenecks does not require persisted individual reputation scores. The Phase 1–2 triage baseline relies on three explicit, contestable mechanisms:</p>
         <ol>
-          <li><strong>Accountable Human &amp; Social Graph Position:</strong> Who delegated the work, what is their subsystem-scoped authority, and what is their Web-of-Trust distance from project maintainers?</li>
-          <li><strong>Delegation Track Record:</strong> Do this human’s prior delegated agent runs merge cleanly, or generate noisy reverts and churn?</li>
-          <li><strong>Objective Execution Proof:</strong> Did the offline CoW MicroVM build and test suite pass, and how contained is the diff blast radius?</li>
+          <li><strong>Explicit Ownership &amp; Sponsorship:</strong> Declared <code>CODEOWNERS</code>, maintainer vouches, and per-contributor admission quotas that bound how many open unreviewed PRs any account can enqueue.</li>
+          <li><strong>Objective Execution Proof:</strong> Whether the egress-restricted CoW MicroVM build and automated evaluation suite passed, plus diff blast-radius metrics.</li>
+          <li><strong>Workload-Aware Routing:</strong> Distributing review load across explicit stewards (and optional ephemeral path-context hints in Phase 3) rather than concentrating power in an opaque algorithm.</li>
         </ol>
-        <p>Trusted maintainers and vouched contributors with green offline CoW checks enter a fast-track queue; unknown accounts dumping 4,000 lines of unverified agent output are automatically deprioritized or held for maintainer sponsorship.</p>
 
         <div class="callout amber">
           <span class="callout-label">Non-Negotiable Architectural Guardrail</span>
-          <p><strong>Never conflate Hard Authorization with Soft Social Authority.</strong> Hard permissions (merging to <code>main</code>, minting release signatures, accessing secrets) must remain <strong>explicit, deterministic, and SOX-auditable</strong>—an inferred PageRank score must never silently grant security privileges. Soft authority is strictly for triage ranking, review routing, and multiplayer agent context. To prevent Goodhart’s Law (agents spamming commits to inflate scores), inferred authority must be anchored in <strong>peer-validated outcomes</strong> (accepted reviews, non-reverted merges, maintainer vouches) and scoped strictly per subsystem.</p>
+          <p><strong>Hard permissions and advisory context must never blur.</strong> Merging to <code>main</code>, minting release signatures, and accessing secrets must remain <strong>explicit, deterministic, and policy-governed</strong>. Advisory context hints—and even queue placement, which is itself a consequential allocation decision—must remain transparent, contestable, and never override explicit policy or satisfy independent approval requirements.</p>
         </div>
 
-        <p><strong>Complementary privacy mode—blinded peer review (the <em>Ehiko</em> pattern):</strong> Privacy-focused cryptographic forges like <strong>Ehiko</strong> (<code>@akim_kern</code>) use zero-knowledge teammate proofs so a code review proves <em>“an authorized teammate who is not the author reviewed this”</em> without revealing seniority. That pairs naturally with a Dual Authority Graph: attributed human authority governs <em>triage queues, SOX delegation, and bot negotiation</em>, while teams can optionally enable blinded proofs during <em>technical code review</em> so junior engineers can critique a Staff Engineer’s diff purely on merit without political pressure.</p>
+        <p><strong>Complementary privacy mode—blinded peer review (the <em>Ehiko</em> pattern):</strong> Privacy-focused cryptographic forges like <strong>Ehiko</strong> (<code>@akim_kern</code>) use zero-knowledge teammate proofs so a code review proves <em>“an authorized teammate who is not the author reviewed this”</em> without revealing seniority. That pairs naturally with declared roles and admission quotas: explicit ownership governs <em>triage queues, delegation policy, and bot negotiation</em>, while teams can optionally enable blinded proofs during <em>technical code review</em> so junior engineers can critique a Staff Engineer’s diff purely on merit without political pressure.</p>
       </section>
 
       <section id="market">
@@ -294,14 +329,10 @@
           <li><strong>Becoming the Universal Trust Broker for Software Agents:</strong> Just as GitHub Actions OIDC became how CI proves repo identity to AWS, a forge’s human-delegated capability tokens become the standard proof trusted by Infisical, cloud IAM, staging databases, and ticketing tools—making the code host the indispensable bridge between human IdPs (Okta/Google) and enterprise infrastructure.</li>
         </ol>
 
-        <h3>The Authority-Graph Network Effect—and Breaking GitHub’s Cold-Start Moat</h3>
-        <p>Accumulating verifiable social and subsystem authority creates a <strong>deeper, functional network effect</strong> than GitHub’s original stars and followers ever did. When Alice earns high inferred authority across three Rust networking crates, her very first PR to a fourth project—or an agent she delegates—immediately enters the trusted review queue instead of drowning in anonymous AI-slop triage. Every respected maintainer who joins sharpens the Web-of-Trust for every other project, creating “clean-water gravity” that draws both exhausted maintainers and serious contributors.</p>
-        <p>That naturally raises the cold-start paradox: <em>if social graphs create lock-in, how does a new forge overcome GitHub’s existing open-source community?</em> This architecture has three concrete levers:</p>
-        <ul>
-          <li><strong>Seed the graph on Day 1 from public Git &amp; review history:</strong> Unlike closed social networks, open-source commit logs, <code>CODEOWNERS</code>, and public PR/review graphs are exportable. Mirroring or importing a repository immediately populates initial subsystem authority scores, and contributors can claim their cryptographic root keys using existing GitHub accounts or SSH keys.</li>
-          <li><strong>Win on single-org utility first:</strong> A 200-person engineering company gets standalone Day-1 value—syncing Okta/HRIS for the formal org chart and internal repos for inferred authority—without waiting for open source to migrate. Network effects then expand outward to contractors, partners, and open-source communities fleeing AI PR spam.</li>
-          <li><strong>Portable Web-of-Trust over walled-garden lock-in:</strong> Because Iroh identities are Ed25519 keys and vouches are cryptographically signed, attestations can remain portable across federated forge instances—earning open-source trust without monopoly lock-in while the flagship platform monetizes enterprise SOX governance, managed edge relays, and warm compute orchestration.</li>
-        </ul>
+        <p><strong>The Strategic Reality Check:</strong> GitHub Actions OIDC succeeded because GitHub already held the repositories, procurement approvals, and SSO integrations. That is why this architecture starts as a <strong>GitHub/GitLab-attached delegated execution authority in Phase 1</strong>—proving the SOX audit wedge and workspace-fork value without asking teams to migrate repositories—and treats a native Phase 3 forge as conditional on proven incumbent API bottlenecks.</p>
+
+        <h3>Network Effects &amp; Solving the Incumbent Cold-Start Moat</h3>
+        <p>If Phase 3 is ever warranted, verifiable human provenance and explicit maintainer sponsorship webs create a <strong>functional anti-slop network effect</strong>—while three levers prevent cold-start failure: (1) bootstrapping from exportable public Git histories and <code>CODEOWNERS</code>, (2) delivering standalone single-org value first via SSO/HRIS + delegated execution, and (3) keeping signed vouches portable across federated instances rather than building a new walled garden.</p>
 
         <h3>Why Not Just Use Radicle (<code>radicle.xyz</code>)?</h3>
         <p><strong>Radicle’s Heartwood protocol</strong> validates three core instincts of this architecture: native Ed25519 cryptographic identities (<code>did:key</code>), <strong>M-of-N delegate quorums</strong> for canonical branches, and signed P2P Collaborative Objects (COBs) for issues and patches. Yet Radicle was optimized for <em>censorship resistance</em> rather than <em>live agentic execution and global social authority</em>—creating five structural gaps:</p>

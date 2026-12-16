@@ -85,12 +85,47 @@
         <h2><span class="sec-num">Part 2</span>Five Ways CoW + MicroVM + Iroh Beats GitHub CI</h2>
         <p>Teams only accepted persistent self-hosted runners because booting clean VMs and reinstalling dependencies on every job was painfully slow. Uniting <strong>Btrfs CoW snapshots</strong>, <strong>lightweight MicroVMs</strong>, and <strong>Iroh’s capability model</strong> breaks that trade-off:</p>
         <ol>
-          <li><strong>Offline-by-default builds (kills exfiltration &amp; worms):</strong> GitHub-hosted runners ship with open outbound internet access, letting payloads like Shai-Hulud phone home effortlessly. When dependencies and toolchains live in a read-only warm Btrfs base and BLAKE3-verified <code>iroh-blobs</code>, the test/build MicroVM needs <strong>zero default internet route</strong>—its only pipe out is an Iroh stream carrying verified blobs and Rex PTY output.</li>
-          <li><strong>Instant ephemerality with one-way cache flow:</strong> Each job boots a disposable MicroVM (Firecracker / Cloud Hypervisor) over a millisecond-fast writable CoW overlay cloned from a read-only base, then destroys the overlay on exit. Only verified <code>main</code> builds refresh the read-only base; untrusted PRs can read from it via CoW but can never write back or persist across jobs.</li>
-          <li><strong>No ambient secrets &amp; Proof-of-Possession (PoP) boundary proxies:</strong> Attacks like <code>tj-actions</code> worked because GitHub puts workflow secrets and a broad <code>GITHUB_TOKEN</code> inside the same VM memory space where untrusted build steps execute—and even short-lived OIDC <em>bearer</em> tokens (championed by Vercel’s <code>@andrewqu</code>) can still be stolen and replayed in 50&nbsp;ms by an AI-speed RCE. In a Post-SSH Forge, build sandboxes receive <strong>zero raw credentials</strong>, delegation tokens use cryptographic <strong>Proof-of-Possession</strong> bound to the peer’s mTLS/QUIC keypair, and when an agent genuinely needs controlled external API or MCP access, an open-source host-side boundary proxy like <strong>Paradigm’s <code>iron-proxy</code></strong> (<code>@mslipper</code>) injects real credentials outside the MicroVM while blocking SSRF/IMDS (<code>169.254.169.254</code>) and enforcing MCP JSON-RPC tool allowlists.</li>
-          <li><strong>Content-addressed pipelines instead of mutable tags:</strong> Both <code>tj-actions</code> and <code>reviewdog</code> exploited floating Git tags (<code>uses: org/action@v4</code>) fetched dynamically at runtime. Baking pinned Nix/OCI toolchains into warm CoW images and fetching artifacts by BLAKE3 hash removes floating-tag execution altogether.</li>
-          <li><strong>Host-side observability &amp; TEE attestation for cloud nodes:</strong> On self-owned BYO-compute, you control the host kernel beneath the MicroVM—enabling tamper-resistant host eBPF monitoring (Tetragon/Falco) and physical YubiKey/HSM release signing. For shared or third-party cloud forge nodes, running the offline CoW build and attestation peer inside a <strong>confidential VM / TEE enclave</strong> (the <strong>CautionHosting</strong> model) provides hardware-rooted cryptographic proof that BLAKE3 artifact <code>Y</code> was compiled unmodified from <code>jj</code> commit <code>X</code>—removing blind trust in the cloud CI operator.</li>
+          <li><strong>Offline builds vs. online LLM inference (and residual channels):</strong> GitHub-hosted runners ship with open outbound internet access, letting payloads like Shai-Hulud phone home effortlessly. When dependencies are vendored or pre-populated in a read-only warm CoW base and hash-verified blob caches, the <em>build/test</em> MicroVM needs zero default internet route. Be explicit about two caveats: (a) live coding <em>agents</em> still require model-inference egress unless the model runs locally (mediated through an egress proxy), and (b) permitted PTY logs and blob outputs remain residual exfiltration channels (<code>tj-actions</code> leaked via logs, and private source code itself has value even without secrets), so output streams still require redaction and classification.</li>
+          <li><strong>Disposable CoW MicroVMs with clean release builds:</strong> Each job boots a disposable MicroVM (Firecracker over reflinked raw disk images / <code>dm-thin</code>, or Cloud Hypervisor with <code>virtio-fs</code>) cloned from a read-only warm base, then destroys the writable overlay on exit. Warm baselines are themselves a second supply chain: refreshing them requires authenticated baseline manifests, partitioning by toolchain/arch, and rollback controls—and <strong>production release artifacts must always build from clean, hermetic inputs, never from a warm cache.</strong></li>
+          <li><strong>No ambient secrets &amp; Proof-of-Possession (PoP) boundary proxies:</strong> Attacks like <code>tj-actions</code> worked because GitHub puts workflow secrets and a broad <code>GITHUB_TOKEN</code> inside the same VM memory space where untrusted build steps execute—and even short-lived OIDC <em>bearer</em> tokens (championed by Vercel’s <code>@andrewqu</code>) can be stolen and replayed quickly by an RCE. Here, build sandboxes receive zero raw publish/cloud credentials, delegation tokens use Proof-of-Possession (which stops off-box replay, though not in-process misuse), and any authorized external API or MCP call passes through a host-side boundary proxy like <strong>Paradigm’s <code>iron-proxy</code></strong> (<code>@mslipper</code>) enforcing operation-level policy, SSRF/IMDS blocking (<code>169.254.169.254</code>), and MCP tool allowlists.</li>
+          <li><strong>Authenticated, pinned build inputs:</strong> Content addressing establishes byte identity—not legitimacy (a malicious package pinned by its BLAKE3 or SHA-256 digest is still malicious). Combining pinned toolchains (Nix/OCI/lockfile digests) with verifiable provenance over what inputs were authorized and consumed closes mutable <code>@v4</code> tag hijacks.</li>
+          <li><strong>Tiered compute trust &amp; measured TEE attestation:</strong> BYO hosts are <em>not</em> symmetric in trust—the design separates <strong>owner-protects-self</strong> (homelab owner isolating untrusted PR code) from <strong>forge-distrusts-host</strong> (preventing a dishonest host from forging receipts) across four explicit tiers: (1) untrusted personal compute, (2) org-managed private workers, (3) restricted release builders, and (4) independently governed signing infrastructure. On cloud nodes, confidential VM / TEE attestation (the <strong>CautionHosting</strong> model) provides evidence of a measured execution environment, which must still be paired with trusted build logic, authenticated inputs, and output binding.</li>
         </ol>
+
+        <h3>Threat &amp; Failure-Mode Matrix</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Failure / Attack Mode</th>
+                <th>What Holds</th>
+                <th>Residual Risk / Required Control</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Compromised workload / guest RCE</strong></td>
+                <td>No raw publish/cloud keys in VM; MicroVM confines interactive panes; writable CoW overlay destroyed on exit</td>
+                <td>Confused-deputy proxy abuse &amp; exfiltration via PTY/inference logs — mitigated by operation-level proxy policy &amp; log redaction</td>
+              </tr>
+              <tr>
+                <td><strong>Network partition after human offboarding</strong></td>
+                <td>New sessions, external secrets, and merges fail closed; open streams terminate on lease expiry</td>
+                <td>Isolated local work may continue until TTL expiry — bounded explicitly by max staleness policy</td>
+              </tr>
+              <tr>
+                <td><strong>Dishonest BYO host operator</strong></td>
+                <td>Host cannot mint release signatures or read other tiers’ secrets</td>
+                <td>Host can read/alter local guest memory — personal hosts are never trusted as release builders without independent clean reproduction or TEE attestation</td>
+              </tr>
+              <tr>
+                <td><strong>Stale integration / warm-cache drift</strong></td>
+                <td>Tested-tree invariant invalidates stale evidence when base changes; releases build hermetically</td>
+                <td>Warm-cache poisoning on non-release PRs — mitigated by authenticated baseline manifests and clean-build verification</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
         <div class="table-wrap">
           <table>
@@ -133,45 +168,42 @@
       <section id="third-party">
         <h2><span class="sec-num">Part 3</span>What About Third-Party GitHub Actions Runners?</h2>
         <p>A vibrant market of third-party GitHub Actions runners—<strong>Blacksmith, Depot, Namespace, WarpBuild, RunsOn</strong>, often paired with <strong>StepSecurity Harden-Runner</strong>—advertises faster, cheaper, or more secure CI. How do their security models compare?</p>
-        <p><strong>They are mostly hardware and pricing arbitrage—no security improvement for managed fleets, and at best a marginal incremental improvement for BYOC + Harden-Runner—because they still must obey GitHub Actions’ underlying protocol:</strong></p>
-        <ul>
-          <li><strong>Managed cloud fleets (Blacksmith, Depot, Namespace, WarpBuild):</strong> Good providers boot a fresh Firecracker MicroVM per job, matching GitHub’s ephemerality at 2–4&times; the speed. Security-wise, however, they <em>add</em> a second vendor trust boundary while still executing GitHub’s <code>Runner.Worker</code>, still injecting secrets into VM memory, and still fetching mutable <code>@v4</code> actions. <code>tj-actions</code> and Shai-Hulud run identically on them.</li>
-          <li><strong>BYOC + runtime hardening (RunsOn + StepSecurity):</strong> Running ephemeral EC2 VMs inside your own AWS VPC with StepSecurity egress allowlisting is a meaningful incremental patch. Yet because GitHub Actions <em>requires</em> runners to stay online to fetch code and registries, allowlists must keep <code>github.com</code> open—and <strong>Shai-Hulud exfiltrated stolen secrets straight to public GitHub repos</strong>, slipping right past domain allowlists.</li>
-        </ul>
+        <p><strong>Fair comparison against a well-configured composable incumbent:</strong> Default GitHub Actions is an easy strawman; well-configured GitHub workflows already pin actions by 40-character commit SHA, withhold secrets from fork PRs by default, use OIDC federation, and pair BYOC runners (<strong>RunsOn</strong>) with runtime monitoring like <strong>StepSecurity Harden-Runner</strong>—which notably <em>detected</em> the <code>tj-actions</code> compromise in the wild. Managed fleets (<strong>Blacksmith, Depot, Namespace, WarpBuild</strong>) mainly trade speed and cost (often via Firecracker MicroVMs) while adding a vendor trust boundary. Where even a hardened GitHub stack still hits friction is structural: GitHub’s protocol still expects online runners (forcing allowlists to permit <code>github.com</code>, which Shai-Hulud abused for exfiltration), still pushes job secrets into runner memory unless every tool is individually proxied, and lacks one native four-principal delegation ID spanning repo writes, sandboxes, and external vaults:</p>
 
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Vulnerability</th>
-                <th>Third-Party GitHub Runners<br /><span style="color:var(--text-faint)">(even RunsOn + StepSecurity)</span></th>
-                <th>Post-SSH Forge<br /><span style="color:var(--text-faint)">(CoW + MicroVM + Iroh)</span></th>
+                <th>Risk Area</th>
+                <th>Hardened GitHub + 3rd-Party Runners<br /><span style="color:var(--text-faint)">(SHA-pinned + RunsOn + StepSecurity)</span></th>
+                <th>Post-SSH Forge / Execution Authority<br /><span style="color:var(--text-faint)">(CoW + MicroVM + External Proxy)</span></th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <td><strong>Ambient secrets in VM memory</strong> (<code>tj-actions</code>)</td>
-                <td><span class="badge badge-no">Vulnerable</span> Protocol pushes secrets into runner VM</td>
-                <td><span class="badge badge-yes">Eliminated</span> Zero publish keys in build VM</td>
+                <td><span class="badge badge-partial">Config-dependent</span> Mitigated via OIDC &amp; fork isolation; job secrets still enter VM unless proxied</td>
+                <td><span class="badge badge-yes">Mediated outside VM</span> Build VM holds zero publish keys; host proxy enforces operation policy</td>
               </tr>
               <tr>
-                <td><strong>Exfiltration via allowed domains</strong> (Shai-Hulud &rarr; GitHub)</td>
-                <td><span class="badge badge-partial">Hard to stop</span> Builds require live internet</td>
-                <td><span class="badge badge-yes">Eliminated</span> Zero-internet offline CoW builds</td>
+                <td><strong>Exfiltration over allowed domains</strong> (Shai-Hulud &rarr; GitHub)</td>
+                <td><span class="badge badge-partial">Detected / Partial</span> Harden-Runner detects anomalies, but live builds keep <code>github.com</code> open</td>
+                <td><span class="badge badge-yes">Strongly reduced</span> Vendored/offline builds remove general internet (PTY/inference egress still audited)</td>
               </tr>
               <tr>
                 <td><strong>Mutable third-party actions</strong> (<code>@v4</code> hijacks)</td>
-                <td><span class="badge badge-no">Vulnerable</span> Same Marketplace YAML graph</td>
-                <td><span class="badge badge-yes">Eliminated</span> Pinned CoW images + BLAKE3 hashes</td>
+                <td><span class="badge badge-partial">Opt-in discipline</span> Preventable with strict SHA pinning</td>
+                <td><span class="badge badge-yes">Pinned by default</span> Authenticated Nix/OCI images + digest-verified inputs</td>
               </tr>
               <tr>
-                <td><strong>Coarse runner OIDC identity</strong></td>
-                <td><span class="badge badge-no">Vulnerable</span> Trusts runner VM, not human hash</td>
-                <td><span class="badge badge-yes">Eliminated</span> Human-delegated + M-of-N release signing</td>
+                <td><strong>Delegated identity &amp; separation of duties</strong></td>
+                <td><span class="badge badge-partial">Workflow-scoped</span> OIDC proves repo/workflow, not four-principal human delegation</td>
+                <td><span class="badge badge-yes">Native</span> Four-principal receipts + external hermetic release signing</td>
               </tr>
             </tbody>
           </table>
         </div>
+        <p><em>Trade-off note:</em> Zero-internet offline builds carry a real build-system cost—Cargo, npm, and Go module resolution normally expect network access, so offline builds require pre-vendored or pre-fetched dependency caches.</p>
       </section>
 
       <section id="worm-loop">
@@ -187,7 +219,7 @@
 
       <section id="npm-redeemable">
         <h2><span class="sec-num">Part 5</span>Is the npm Ecosystem Redeemable?</h2>
-        <p><strong>Moving npm onto a Post-SSH Forge and delegated-trust registry redeems roughly half of npm’s crisis—specifically the supply-side publishing and worm-propagation half—but cannot fix four deeper structural flaws baked into JavaScript’s runtime and dependency culture:</strong></p>
+        <p><strong>Moving npm onto a Post-SSH Forge and delegated-trust registry directly addresses the supply-side publishing and worm-propagation crisis—but cannot fix four deeper structural flaws baked into JavaScript’s runtime and dependency culture:</strong></p>
         <ol>
           <li><strong>Ambient authority inside Node.js:</strong> A 20-line helper library eight layers deep in <code>node_modules</code> receives the exact same OS privileges as your application—reading <code>.env</code> and <code>~/.ssh</code>, opening outbound sockets, and monkey-patching globals.</li>
           <li><strong>The micro-package dependency explosion:</strong> Pulling 800–2,000 transitive packages controlled by hundreds of unpaid solo maintainers makes comprehensive human auditing impossible and rewards attackers who buy or socially engineer one forgotten leaf package.</li>

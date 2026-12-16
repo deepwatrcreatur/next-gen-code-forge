@@ -77,10 +77,10 @@
         <p>The best response starts by conceding where they are right: <strong>for a single developer or small team talking to a few static, already-reachable boxes, running state sync over <code>ssh://</code> works fine.</strong> A next-generation code host should offer SSH as an optional day-one transport so skeptics immediately gain warm CoW sandboxes, <code>jj</code>, and forkable agents without changing their network habits.</p>
         <p>Where SSH still breaks down—<strong>purely as a state-sync transport, with zero TUI streaming involved</strong>—is everything that happens once you leave the static single-box regime:</p>
         <ul>
-          <li><strong>NAT traversal for BYO-compute:</strong> SSH assumes a reachable port 22. Reaching a home workstation, office Mac mini, or ephemeral cloud spot GPU forces reverse tunnels (<code>autossh</code>), bastions, or a separate VPN. Iroh provides UDP hole-punching and stateless relay fallback out of the box with zero open ports.</li>
-          <li><strong>Mixed-workload head-of-line blocking &amp; roaming:</strong> Even pure state sync multiplexes tiny latency-sensitive RPCs (agent status, locks, <code>jj</code> op-log entries) alongside hundreds of megabytes of build caches. Over an SSH TCP connection, one lost packet stalls every small RPC behind a large transfer, and switching Wi-Fi networks tears down the socket. Iroh’s ALPN-multiplexed QUIC streams are congestion-independent and survive IP migration natively.</li>
+          <li><strong>NAT traversal for BYO-compute:</strong> While SSH supports alternate ports, <code>ForceCommand</code>, and subsystems, it still assumes a reachable network endpoint. Reaching a home workstation, office Mac mini, or ephemeral cloud spot GPU forces reverse tunnels (<code>autossh</code>), bastions, or a separate VPN. Iroh provides UDP hole-punching and stateless relay fallback out of the box with zero open ports.</li>
+          <li><strong>Mixed-workload head-of-line blocking &amp; roaming:</strong> Even pure state sync mixes tiny latency-sensitive RPCs (agent status, locks, op-log entries) alongside large build caches. Over a single SSH TCP connection, one lost packet stalls every multiplexed channel behind it, and switching Wi-Fi networks tears down the socket. QUIC provides <strong>independent ordered delivery per stream</strong> (eliminating stream-level head-of-line blocking, while still sharing connection-level congestion control) plus native connection migration across IP changes. Note also that ALPN negotiates one application protocol per connection, so distinct subsystems either use separate QUIC connections or an application-level multiplexer inside one negotiated protocol.</li>
           <li><strong>Multi-peer content-addressed sync:</strong> SSH is strictly a 1-to-1 pipe. Iroh natively transfers resumable, BLAKE3-verified chunks peer-to-peer (<code>iroh-blobs</code>) from whichever peer is closest—LAN teammate, home server, or edge node—while discovering ephemeral runners via <code>iroh-gossip</code>.</li>
-          <li><strong>Object-scoped authorization vs. Unix accounts:</strong> Sharing a single PR’s live workspace across orgs or spinning up 1,000 ephemeral agents under human-delegated authority does not map onto <code>authorized_keys</code> and Unix users.</li>
+          <li><strong>Object-scoped authorization vs. Unix accounts:</strong> Sharing a single PR’s live workspace across orgs or spinning up 1,000 ephemeral agents under four-principal delegated authority does not map cleanly onto <code>authorized_keys</code> and Unix users.</li>
         </ul>
 
         <div class="callout teal">
@@ -100,47 +100,47 @@
           <li><strong>What Iroh alone does <em>not</em> solve:</strong> Iroh is a networking and blob-sync layer, not a virtual filesystem or merge scheduler. Reaching Anthropic’s 30,000-merges/day extreme still requires <strong>on-demand virtualized checkouts</strong> (FUSE/EdenFS-style materialization atop <code>jj</code> + <code>iroh-blobs</code>) and <strong>server-side speculative merge queues</strong> on the forge.</li>
         </ul>
 
-        <h3>Honest Scorecard: How Closely Do We Approximate Scion?</h3>
+        <h3>Qualitative Comparison &amp; Benchmark Plan (Replacing Speculative Percentages)</h3>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Scion Capability / Metric</th>
-                <th><code>jj</code> + Btrfs CoW + <code>iroh-blobs</code></th>
-                <th>Verdict</th>
+                <th>Scion Capability</th>
+                <th><code>jj</code> + CoW + <code>iroh-blobs</code></th>
+                <th>Honest Assessment</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td><strong>Checkout speed</strong> (seconds vs. minutes for CI &amp; agents)</td>
-                <td>Btrfs <code>subvolume snapshot</code> clones a warm tree <em>plus</em> compiled caches in &lt;50&nbsp;ms with zero initial disk writes</td>
-                <td><span class="badge badge-yes">Matches / Beats</span> Faster than RPC VFS on warm hosts</td>
+                <td><strong>Workspace provisioning speed</strong></td>
+                <td>CoW clone (reflinked raw disk image for Firecracker, or Btrfs subvolume + <code>virtio-fs</code> for Cloud Hypervisor) shares data extents with minimal metadata writes; snapshot creation is milliseconds, while total time-to-usable-shell (MicroVM boot + mount) targets p95 &lt;5&nbsp;s</td>
+                <td><span class="badge badge-yes">Strong on warm hosts</span> Includes precompiled caches; requires KVM (absent on macOS &amp; some nested clouds) and careful Btrfs qgroup hygiene</td>
               </tr>
               <tr>
-                <td><strong>Object sync &amp; regional caches</strong> (no Git packfile meltdown)</td>
+                <td><strong>Object sync &amp; regional caches</strong></td>
                 <td>BLAKE3 <code>iroh-blobs</code> syncs missing hashes P2P from LAN peers, warm nodes, or edge relays</td>
-                <td><span class="badge badge-yes">~85–90%</span> Cleanly eliminates packfile negotiation</td>
+                <td><span class="badge badge-yes">Strong</span> Avoids Git packfile negotiation once a blob-backed store exists</td>
               </tr>
               <tr>
                 <td><strong>100&nbsp;GB history / 25+&nbsp;GB working tree on cold nodes</strong></td>
-                <td>Btrfs CoW shares blocks on warm hosts, but still materializes the full tree rather than paging lazily</td>
-                <td><span class="badge badge-partial">Gap at hyperscale</span> Needs lazy FUSE/EdenFS layer over <code>iroh-blobs</code></td>
+                <td>CoW shares blocks on warm hosts, but still materializes the full tree rather than paging lazily</td>
+                <td><span class="badge badge-partial">Hyperscale gap</span> Needs a lazy FUSE/EdenFS layer paging <code>iroh-blobs</code></td>
               </tr>
               <tr>
                 <td><strong>30,000 merges/day throughput</strong></td>
-                <td><code>jj</code> provides conflict-tolerant commits &amp; API-friendly history, not a lock-free merge scheduler</td>
-                <td><span class="badge badge-partial">Needs forge queue</span> Requires batched speculative merge queue</td>
+                <td><code>jj</code> provides conflict-tolerant commits, not a distributed speculative merge scheduler; Change IDs require out-of-band storage across Git round-trips</td>
+                <td><span class="badge badge-partial">Needs forge queue</span> Requires a batched speculative merge queue</td>
               </tr>
               <tr>
                 <td><strong>High-volume AI review</strong> (Scion’s <em>Antique</em>)</td>
-                <td>Dual Authority Graph + PR triage scoring + forkable live agent checkpoints</td>
-                <td><span class="badge badge-yes">Broader</span> Adds live interactive agent forking</td>
+                <td>Explicit <code>CODEOWNERS</code> + admission quotas + automated evals + Workspace fork handoffs</td>
+                <td><span class="badge badge-yes">Complementary</span> Adds reproducible failed-workspace handoffs</td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <p><strong>The realistic verdict:</strong> For 99% of engineering organizations (repositories under ~10&nbsp;GB and up to thousands of merges per day), <code>jj</code> + Btrfs CoW + <code>iroh-blobs</code> matches or outperforms Scion in day-to-day agent speed—especially because warm CoW snapshots bring precompiled <code>target/</code> and <code>node_modules/</code> caches along for free. At Anthropic’s 0.1% hyperscale monorepo tier, this v1 stack delivers ~70–80% of Scion and leaves a clean, modular path to close the final 20% with a lazy FUSE checkout layer and a server-side speculative merge queue.</p>
+        <p><strong>Comparative Evaluation Plan (What Must Be Measured):</strong> Rather than claiming unsupported percentage parity with Scion, Phase 1–3 should benchmark three concrete systems side by side: (1) <em>Hardened incumbent</em> (GitHub + SHA-pinned Actions + ephemeral runners + remote cache), (2) <em>Phase 1 attached execution authority</em> (GitHub + delegated warm CoW MicroVMs + Workspace fork), and (3) <em>Conditional Phase 3 native forge</em>—measuring cold vs. warm time-to-first-command, failure reproduction rate (target &ge;95%), storage growth under snapshot churn, revocation enforcement latency, and total cost per investigated failure.</p>
       </section>
 
       <section id="clove">
@@ -219,8 +219,8 @@
             </thead>
             <tbody>
               <tr>
-                <td><strong>Outbound HTTP/3 / WebTransport</strong><br /><span style="color:var(--text-faint)">Cloudflare-Tunnel style edge proxies</span></td>
-                <td>Zero open ports, no <code>sshd</code>, QUIC multiplexing, <strong>works through strict firewalls blocking UDP hole-punching</strong></td>
+                <td><strong>Outbound HTTP/3 + HTTP/2 (TCP) fallback</strong><br /><span style="color:var(--text-faint)">Cloudflare-Tunnel style edge proxies</span></td>
+                <td>Zero open ports, no <code>sshd</code>, QUIC stream-ordered delivery when UDP works, and <strong>HTTP/2/WebSocket over TCP fallback where corporate firewalls block UDP</strong> (HTTP/3 itself uses UDP)</td>
                 <td>Hairpins through nearest edge POP (+5–20&nbsp;ms); no direct offline LAN P2P</td>
               </tr>
               <tr>
@@ -243,8 +243,8 @@
         </div>
 
         <div class="callout teal">
-          <span class="callout-label">Why Iroh + Biscuit Is Still the Best First Cut (v1)</span>
-          <p>For a v1 prototype or startup build, <strong>Iroh + Biscuit</strong> is the fastest, lowest-glue stack available: one Rust ecosystem gives you NAT traversal (with public relays out of the box—no global edge POP fleet to operate on Day 1), ALPN QUIC multiplexing, resumable BLAKE3 <code>iroh-blobs</code>, <code>iroh-gossip</code>, and existing <code>rex-iroh</code> compatibility. Putting <strong>Biscuit</strong> (or SPIFFE/OIDC) inside the handshake from Day 1 ensures that v2 can seamlessly add <strong>outbound HTTP/3 reverse tunnels</strong> for strict corporate firewalls—making transport pluggable without ever rewriting your identity, <code>jj</code>, or sandbox layers.</p>
+          <span class="callout-label">Staging Transport: Outbound HTTPS First, Iroh as Phase 2 Accelerator</span>
+          <p>For a Phase 1 single-org enterprise pilot, plain authenticated <strong>outbound HTTPS / HTTP/2 (+ HTTP/3 where UDP is permitted)</strong> is the lowest-friction, most firewall-proof default. For local-first P2P prototypes and Phase 2 BYO-compute, <strong>Iroh + Biscuit</strong> remains the fastest, lowest-glue Rust stack (bundling NAT hole-punching, public relays, BLAKE3 <code>iroh-blobs</code>, gossip, and <code>rex-iroh</code>). Keeping authorization in Biscuit (or SPIFFE/OIDC) from Day 1 ensures transport stays cleanly pluggable.</p>
         </div>
       </section>
 
@@ -288,7 +288,7 @@
               <tr>
                 <td><strong>Review &amp; social authority</strong></td>
                 <td><em>Trails</em> automated review agents &amp; technical eval gates</td>
-                <td><span class="badge badge-yes">Technical + Social</span> Pairs automated evals with a Dual Authority Graph (formal org chart + subsystem SNA) for multiplayer tie-breaking &amp; anti-slop triage</td>
+                <td><span class="badge badge-yes">Technical + Org Context</span> Pairs automated evals with declared org roles, admission quotas &amp; optional ephemeral path hints for multiplayer tie-breaking</td>
               </tr>
               <tr>
                 <td><strong>Compute topology</strong></td>
@@ -299,7 +299,7 @@
           </table>
         </div>
 
-        <p>In short, Entire proves the market appetite for making agent context and automated evaluation first-class citizens of a code host. A Post-SSH Forge builds in the same spirit—and extends it downward into <strong>warm CoW execution, offline MicroVM supply-chain defense, human-delegated SOX authority, and symmetric BYO-compute</strong>.</p>
+        <p>In short, Entire proves the market appetite for making agent context and automated evaluation first-class citizens of a code host—just as <strong>Replit</strong> proves the appeal of unified snapshots and live previews in a browser-first, cloud-managed walled garden. A Post-SSH execution authority builds in the same spirit for existing, regulated, multi-contributor engineering teams—pushing downward into <strong>warm CoW MicroVMs, offline builds, four-principal SOX separation of duties, and tiered BYO-compute</strong>.</p>
       </section>
 
       <nav class="page-nav" aria-label="Page navigation">

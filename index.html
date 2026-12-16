@@ -44,9 +44,10 @@
       <hr class="toc-divider" />
       <p class="toc-title">Deep-Dive Companions</p>
       <ul class="toc-companion">
-        <li><a href="./identity-and-social-graph.html">Identity, Delegation &amp; Social Graph &rarr;</a></li>
+        <li><a href="./identity-and-social-graph.html">Identity, Delegation &amp; Context &rarr;</a></li>
         <li><a href="./supply-chain-and-ci.html">Supply-Chain Security &amp; npm &rarr;</a></li>
-        <li><a href="./scale-and-skeptics.html">Scion, APFS CoW &amp; SSH Skeptics &rarr;</a></li>
+        <li><a href="./scale-and-skeptics.html">Scion, APFS CoW &amp; Skeptics &rarr;</a></li>
+        <li><a href="https://github.com/deepwatrcreatur/next-gen-code-forge/blob/main/docs/discussions/01-architecture-and-essential-vs-opinionated-review.md" target="_blank" rel="noopener">Roundtable Review 01 &rarr;</a></li>
       </ul>
     </aside>
 
@@ -78,8 +79,8 @@
         <div class="roadmap-grid">
           <a class="roadmap-card" href="./identity-and-social-graph.html">
             <span class="roadmap-card-kicker">Deep Dive 01</span>
-            <span class="roadmap-card-title">Identity, Delegated Authority &amp; The Social Graph</span>
-            <span class="roadmap-card-desc">The two-box identity gap, Mike Hostetler’s SOX framing, Infisical, Lauren Tan’s multiplayer social cues, PR triage, and the market opportunity.</span>
+            <span class="roadmap-card-title">Identity, Delegated Authority &amp; Context Hints</span>
+            <span class="roadmap-card-desc">The two-box identity gap, four-principal SOX delegation, bounded revocation, Infisical, Lauren Tan’s multiplayer social cues, and why persisted per-person scoring was rejected.</span>
           </a>
           <a class="roadmap-card" href="./supply-chain-and-ci.html">
             <span class="roadmap-card-kicker">Deep Dive 02</span>
@@ -104,8 +105,8 @@
       <section id="s2">
         <h2><span class="sec-num">Section II</span>Unbundling SSH: Why Transport and Terminal State Belong Apart</h2>
         <p>Much of the enthusiasm for newer remote-development tooling reflects a growing impatience with <code>sshd</code>. Yet SSH, designed in 1995, is not a single thing—it is a <strong>monolith bundling six distinct jobs</strong>: encrypted multiplexed transport, reachability, cryptographic peer authentication, user authorization/PAM, PTY/command execution, and file or port tunneling.</p>
-        <p>The sharpest criticisms of SSH target that bundling: a privileged C daemon exposed on port 22 (underscored by the <code>xz-utils</code> backdoor targeting <code>sshd</code>), TCP head-of-line blocking and roaming drops, ephemeral sessions that force awkward <code>tmux</code> nesting, and coarse <code>authorized_keys</code> trust granting all-or-nothing POSIX shells.</p>
-        <p>Mitchell Hashimoto’s company <strong>Superlogical</strong> illustrates how cleanly SSH unbundles with <strong>Rex</strong>. Built on <code>libghostty</code>, Rex puts a userspace daemon (<code>rex-server</code>) in charge of durable PTYs and replaces the entire SSH verb set—interactive shells, structured JSON remote execution (<code>rex run</code>, <code>rex capture</code>, <code>rex wait</code>), native file transfer (<code>rex cp</code> and drag-and-drop), automatic port forwarding (<code>rex forward open</code>), and standardized agent state protocols (<strong>OSC 7501</strong> and <strong>OSC 7577</strong>).</p>
+        <p>The sharpest criticisms of SSH target that bundling: a privileged C daemon frequently exposed on port 22 (underscored by the <code>xz-utils</code> backdoor targeting <code>sshd</code>), TCP head-of-line blocking and roaming drops, ephemeral sessions that force awkward <code>tmux</code> nesting, and—while SSH does support alternate ports, <code>ForceCommand</code>, and subsystems—an authorization model rooted in Unix accounts and <code>authorized_keys</code> rather than forge-native code objects.</p>
+        <p>Mitchell Hashimoto’s company <strong>Superlogical</strong> illustrates how cleanly SSH unbundles with <strong>Rex</strong>. Built on the open-source <code>libghostty</code> rendering core—though <strong>note that Rex itself (<code>rex-server</code> and its apps) is proprietary/closed-source</strong>—Rex puts a userspace daemon in charge of durable PTYs and replaces the entire SSH verb set: interactive shells, structured JSON remote execution (<code>rex run</code>, <code>rex capture</code>, <code>rex wait</code>), native file transfer (<code>rex cp</code> and drag-and-drop), automatic port forwarding (<code>rex forward open</code>), and agent state signaling via <strong>OSC 7501</strong> and <strong>OSC 7577</strong>. Because Rex is a single-vendor proprietary component, this architecture treats it strictly as a <strong>replaceable terminal adapter</strong> paired with an open fallback PTY/session protocol, with hard containment enforced by the MicroVM boundary rather than by Rex.</p>
         <p>Just as important is what Rex refuses to build: <code>rex-server</code> listens locally on a Unix socket and delegates caller identity completely to the transport layer—an embedded Tailscale node by default, or SSH where preferred. Because that transport seam is so clean, community sidecars like <code>rex-iroh</code> already tunnel Rex directly over Iroh peer-to-peer QUIC streams without modifying Rex itself.</p>
 
         <div class="table-wrap">
@@ -175,16 +176,16 @@
       <section id="s3">
         <h2><span class="sec-num">Section III</span>Iroh vs. Tailscale—and Why the Code Forge Changes Everything</h2>
         <p>For a standalone terminal app like Rex, embedding <strong>Tailscale</strong> is pragmatically smart. Tailscale supplies everything a raw P2P library like <strong>Iroh</strong> intentionally omits: SSO integration (Okta, Google, GitHub, Passkeys), centralized ACLs, MagicDNS names with HTTPS certs, whole-OS Layer-3 routing, and one-click revocation when a laptop is lost. A terminal emulator should not have to build its own enterprise identity provider.</p>
-        <p><strong>A successor to GitHub flips that equation completely—because a code forge <em>already is</em> an identity provider, org directory, RBAC policy engine, audit plane, and global edge network.</strong> When the code host itself serves as Iroh’s control plane and certificate authority, Tailscale drops from a prerequisite to an optional enterprise overlay, and the forge unlocks two decisive upgrades over any VPN:</p>
+        <p><strong>A successor to GitHub—or a dedicated execution authority attached to one—flips that equation completely.</strong> Because the control plane already integrates with org SSO, repository RBAC, audit logs, and global relays, Tailscale drops from a prerequisite to an optional enterprise overlay, unlocking two structural upgrades over machine-level VPNs:</p>
         <ul>
-          <li><strong>Code-object authorization instead of machine networking:</strong> A VPN asks <em>“Can Alice reach <code>build-box-3</code>?”</em> The forge asks <em>“Does Alice have review rights on <code>acme/api</code> PR #412?”</em>—and mints a 15-minute signed capability token letting her attach to the exact Rex pane and Btrfs/<code>jj</code> snapshot for PR #412, pull its BLAKE3 blobs, and touch nothing else on that machine.</li>
-          <li><strong>Human-rooted delegated authority &amp; social context:</strong> Neither machine keys (SSH/Tailscale) nor permanent “bot accounts on the org chart” survive when one engineer forks an agent 1,000 times before lunch. The forge anchors every ephemeral agent key in a cryptographic delegation chain from an accountable human—and layers a formal + inferred authority graph on top for multiplayer bot coordination and PR triage.</li>
+          <li><strong>Code-object authorization instead of machine networking:</strong> A VPN asks <em>“Can Alice reach <code>build-box-3</code>?”</em> The execution control plane asks <em>“Does Alice have review rights on <code>acme/api</code> PR #412?”</em>—and mints a short-lived, VM-enforced capability letting her inspect or fork the isolated sandbox for PR #412, without inheriting the original agent’s credentials or host-wide shell access.</li>
+          <li><strong>Four-principal delegated governance (not machine keys or “bots on the org chart”):</strong> Separating <em>Policy Owner</em>, <em>Initiating Principal</em>, <em>Executing Workload</em>, and <em>Approving Principal</em> lets one engineer fork 1,000 ephemeral agents before lunch without org-chart bloat, preserves SOX separation of duties, and keeps scheduled automation alive when an employee leaves.</li>
         </ul>
 
         <figure class="diagram">
           <svg viewBox="0 0 760 410" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="arch-title arch-desc">
-            <title id="arch-title">Architecture of a Post-SSH Code Forge</title>
-            <desc id="arch-desc">Diagram showing the Forge Control Plane minting short-lived human-delegated capability tokens and resolving names, while Developer Clients and Forge/BYO Compute Nodes communicate directly over Iroh QUIC ALPN multiplexed channels carrying Rex sessions, Jujutsu sync, BLAKE3 blobs, and agent gossip.</desc>
+            <title id="arch-title">Architecture of a Post-SSH Execution Authority &amp; Forge</title>
+            <desc id="arch-desc">Diagram showing the Control Plane minting short-lived bounded delegation tokens and resolving names, while Developer Clients and Sandboxed Compute Nodes communicate over QUIC/TLS channels carrying terminal adapters, VCS sync, BLAKE3 blobs, and status gossip.</desc>
             <defs>
               <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                 <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
@@ -195,97 +196,97 @@
             </defs>
 
             <rect x="20" y="16" width="720" height="86" rx="10" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.2" />
-            <text x="38" y="40" font-family="var(--font-sans)" font-size="11" font-weight="700" letter-spacing="1" fill="var(--accent)">FORGE CONTROL PLANE (IDENTITY, DELEGATION &amp; AUTHORITY GRAPH)</text>
+            <text x="38" y="40" font-family="var(--font-sans)" font-size="11" font-weight="700" letter-spacing="1" fill="var(--accent)">CONTROL PLANE (PHASE 1: GITHUB-ATTACHED · PHASE 3: OPTIONAL NATIVE FORGE)</text>
             <rect x="38" y="52" width="160" height="36" rx="6" fill="var(--surface-elevated)" stroke="var(--border)" />
-            <text x="118" y="74" text-anchor="middle" font-family="var(--font-sans)" font-size="11.5" font-weight="600" fill="var(--text)">SSO, Org Chart &amp; RBAC</text>
+            <text x="118" y="74" text-anchor="middle" font-family="var(--font-sans)" font-size="11.5" font-weight="600" fill="var(--text)">SSO &amp; 4-Principal RBAC</text>
 
             <rect x="212" y="52" width="168" height="36" rx="6" fill="var(--surface-elevated)" stroke="var(--border)" />
-            <text x="296" y="74" text-anchor="middle" font-family="var(--font-sans)" font-size="11.5" font-weight="600" fill="var(--text)">Delegated Capability CA</text>
+            <text x="296" y="74" text-anchor="middle" font-family="var(--font-sans)" font-size="11.5" font-weight="600" fill="var(--text)">Bounded Delegation CA</text>
 
             <rect x="394" y="52" width="168" height="36" rx="6" fill="var(--surface-elevated)" stroke="var(--border)" />
-            <text x="478" y="74" text-anchor="middle" font-family="var(--font-sans)" font-size="11.5" font-weight="600" fill="var(--text)">Repo / PR &rarr; EndpointId</text>
+            <text x="478" y="74" text-anchor="middle" font-family="var(--font-sans)" font-size="11.5" font-weight="600" fill="var(--text)">PR / Workspace Directory</text>
 
             <rect x="576" y="52" width="146" height="36" rx="6" fill="var(--surface-elevated)" stroke="var(--border)" />
-            <text x="649" y="74" text-anchor="middle" font-family="var(--font-sans)" font-size="11.5" font-weight="600" fill="var(--text)">Stateless Edge Relays</text>
+            <text x="649" y="74" text-anchor="middle" font-family="var(--font-sans)" font-size="11.5" font-weight="600" fill="var(--text)">Edge Relays / TCP Fallback</text>
 
             <line x1="140" y1="102" x2="140" y2="146" stroke="var(--text-faint)" stroke-width="1.2" stroke-dasharray="4 4" marker-end="url(#arrow-muted)" />
             <line x1="600" y1="102" x2="600" y2="146" stroke="var(--text-faint)" stroke-width="1.2" stroke-dasharray="4 4" marker-end="url(#arrow-muted)" />
-            <text x="150" y="130" font-family="var(--font-sans)" font-size="10" fill="var(--text-faint)">capability certs &amp; discovery</text>
+            <text x="150" y="130" font-family="var(--font-sans)" font-size="10" fill="var(--text-faint)">bounded leases &amp; discovery</text>
             <text x="454" y="130" font-family="var(--font-sans)" font-size="10" fill="var(--text-faint)">policy &amp; relay fallback</text>
 
             <rect x="20" y="150" width="205" height="236" rx="10" fill="var(--surface-elevated)" stroke="var(--border-strong)" stroke-width="1.2" />
             <text x="36" y="176" font-family="var(--font-sans)" font-size="12" font-weight="700" fill="var(--text)">Developer Device</text>
-            <text x="36" y="193" font-family="var(--font-mono)" font-size="10" fill="var(--text-faint)">Laptop / Mobile &middot; Ed25519 Key</text>
+            <text x="36" y="193" font-family="var(--font-mono)" font-size="10" fill="var(--text-faint)">Laptop / Mobile &middot; PoP Key</text>
 
             <rect x="36" y="210" width="173" height="38" rx="6" fill="var(--surface)" stroke="var(--border)" />
-            <text x="48" y="227" font-family="var(--font-sans)" font-size="11" font-weight="600" fill="var(--text)">Rex Client (libghostty)</text>
-            <text x="48" y="241" font-family="var(--font-sans)" font-size="9.5" fill="var(--text-muted)">Unified agent inbox (OSC 7501)</text>
+            <text x="48" y="227" font-family="var(--font-sans)" font-size="11" font-weight="600" fill="var(--text)">Terminal Adapter (Rex / Open)</text>
+            <text x="48" y="241" font-family="var(--font-sans)" font-size="9.5" fill="var(--text-muted)">Agent inbox (OSC 7501)</text>
 
             <rect x="36" y="258" width="173" height="38" rx="6" fill="var(--surface)" stroke="var(--border)" />
-            <text x="48" y="275" font-family="var(--font-sans)" font-size="11" font-weight="600" fill="var(--text)">Local jj Working Copy</text>
-            <text x="48" y="289" font-family="var(--font-sans)" font-size="9.5" fill="var(--text-muted)">Offline commits &amp; signing</text>
+            <text x="48" y="275" font-family="var(--font-sans)" font-size="11" font-weight="600" fill="var(--text)">Local Git / jj Working Copy</text>
+            <text x="48" y="289" font-family="var(--font-sans)" font-size="9.5" fill="var(--text-muted)">Signed commits &amp; diffs</text>
 
             <rect x="36" y="306" width="173" height="38" rx="6" fill="var(--surface)" stroke="var(--border)" />
             <text x="48" y="323" font-family="var(--font-sans)" font-size="11" font-weight="600" fill="var(--text)">Web / IDE Preview</text>
-            <text x="48" y="337" font-family="var(--font-sans)" font-size="9.5" fill="var(--text-muted)">Local port forward via Rex</text>
+            <text x="48" y="337" font-family="var(--font-sans)" font-size="9.5" fill="var(--text-muted)">Mediated port forward</text>
 
-            <text x="122" y="370" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" fill="var(--accent-2)">Iroh QUIC Endpoint</text>
+            <text x="122" y="370" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" fill="var(--accent-2)">Pluggable QUIC / HTTPS</text>
 
             <rect x="255" y="176" width="215" height="184" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.3" />
-            <text x="362" y="199" text-anchor="middle" font-family="var(--font-sans)" font-size="11" font-weight="700" fill="var(--accent)">DIRECT P2P IROH QUIC</text>
-            <text x="362" y="213" text-anchor="middle" font-family="var(--font-sans)" font-size="9.5" fill="var(--text-muted)">Single mTLS link &middot; Zero HOL blocking</text>
+            <text x="362" y="199" text-anchor="middle" font-family="var(--font-sans)" font-size="11" font-weight="700" fill="var(--accent)">QUIC / TLS 1.3 TRANSPORT</text>
+            <text x="362" y="213" text-anchor="middle" font-family="var(--font-sans)" font-size="9.5" fill="var(--text-muted)">Iroh P2P or HTTP/3 (+TCP fallback)</text>
 
             <rect x="271" y="226" width="183" height="24" rx="5" fill="var(--surface-elevated)" stroke="var(--border)" />
-            <text x="362" y="242" text-anchor="middle" font-family="var(--font-mono)" font-size="10" fill="var(--text)">/rex/1 &rarr; PTYs, cp, forward</text>
+            <text x="362" y="242" text-anchor="middle" font-family="var(--font-mono)" font-size="10" fill="var(--text)">/session/1 &rarr; PTYs, cp, forward</text>
 
             <rect x="271" y="257" width="183" height="24" rx="5" fill="var(--surface-elevated)" stroke="var(--border)" />
-            <text x="362" y="273" text-anchor="middle" font-family="var(--font-mono)" font-size="10" fill="var(--text)">/jj/sync/1 &rarr; DAG &amp; ops</text>
+            <text x="362" y="273" text-anchor="middle" font-family="var(--font-mono)" font-size="10" fill="var(--text)">/vcs/1 &rarr; Git / jj sync</text>
 
             <rect x="271" y="288" width="183" height="24" rx="5" fill="var(--surface-elevated)" stroke="var(--border)" />
             <text x="362" y="304" text-anchor="middle" font-family="var(--font-mono)" font-size="10" fill="var(--text)">/blobs/1 &rarr; BLAKE3 caches</text>
 
             <rect x="271" y="319" width="183" height="24" rx="5" fill="var(--surface-elevated)" stroke="var(--border)" />
-            <text x="362" y="335" text-anchor="middle" font-family="var(--font-mono)" font-size="10" fill="var(--text)">/gossip/1 &rarr; live status</text>
+            <text x="362" y="335" text-anchor="middle" font-family="var(--font-mono)" font-size="10" fill="var(--text)">/events/1 &rarr; status &amp; revocations</text>
 
             <line x1="227" y1="268" x2="253" y2="268" stroke="var(--accent)" stroke-width="2" marker-start="url(#arrow)" marker-end="url(#arrow)" />
             <line x1="472" y1="268" x2="498" y2="268" stroke="var(--accent)" stroke-width="2" marker-start="url(#arrow)" marker-end="url(#arrow)" />
 
             <rect x="500" y="150" width="240" height="236" rx="10" fill="var(--surface-elevated)" stroke="var(--border-strong)" stroke-width="1.2" />
-            <text x="516" y="176" font-family="var(--font-sans)" font-size="12" font-weight="700" fill="var(--text)">Forge Host / BYO Compute</text>
-            <text x="516" y="193" font-family="var(--font-mono)" font-size="10" fill="var(--text-faint)">Home Box / GPU / Cloud &middot; No sshd</text>
+            <text x="516" y="176" font-family="var(--font-sans)" font-size="12" font-weight="700" fill="var(--text)">Sandboxed Worker Host</text>
+            <text x="516" y="193" font-family="var(--font-mono)" font-size="10" fill="var(--text-faint)">Org Linux / Tiered BYO &middot; No sshd</text>
 
             <rect x="516" y="210" width="208" height="44" rx="6" fill="var(--accent-2-soft)" stroke="var(--accent-2)" stroke-width="0.9" />
-            <text x="528" y="228" font-family="var(--font-sans)" font-size="11" font-weight="600" fill="var(--text)">Btrfs CoW + MicroVM Pool</text>
-            <text x="528" y="244" font-family="var(--font-sans)" font-size="9.5" fill="var(--text-muted)">Read-only base + throwaway overlays</text>
+            <text x="528" y="228" font-family="var(--font-sans)" font-size="11" font-weight="600" fill="var(--text)">CoW Image + MicroVM Boundary</text>
+            <text x="528" y="244" font-family="var(--font-sans)" font-size="9.5" fill="var(--text-muted)">Firecracker raw reflink / Cloud Hypervisor</text>
 
             <rect x="516" y="264" width="208" height="40" rx="6" fill="var(--surface)" stroke="var(--border)" />
-            <text x="528" y="281" font-family="var(--font-sans)" font-size="11" font-weight="600" fill="var(--text)">Jujutsu (jj) Repo + Workspaces</text>
-            <text x="528" y="296" font-family="var(--font-sans)" font-size="9.5" fill="var(--text-muted)">Stable Change IDs &middot; Conflict commits</text>
+            <text x="528" y="281" font-family="var(--font-sans)" font-size="11" font-weight="600" fill="var(--text)">Host Policy &amp; Secret Proxy</text>
+            <text x="528" y="296" font-family="var(--font-sans)" font-size="9.5" fill="var(--text-muted)">iron-proxy / Infisical outside VM</text>
 
             <rect x="516" y="314" width="208" height="40" rx="6" fill="var(--surface)" stroke="var(--border)" />
-            <text x="528" y="331" font-family="var(--font-sans)" font-size="11" font-weight="600" fill="var(--text)">rex-server + Coding Agents</text>
-            <text x="528" y="346" font-family="var(--font-sans)" font-size="9.5" fill="var(--text-muted)">Scoped sub-keys &middot; Durable PTYs</text>
+            <text x="528" y="331" font-family="var(--font-sans)" font-size="11" font-weight="600" fill="var(--text)">In-VM Workspace + Agent</text>
+            <text x="528" y="346" font-family="var(--font-sans)" font-size="9.5" fill="var(--text-muted)">Zero ambient secrets &middot; Mediated I/O</text>
 
-            <text x="620" y="373" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" fill="var(--accent-2)">Direct P2P &middot; Zero Open Ports</text>
+            <text x="620" y="373" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" fill="var(--accent-2)">Complete Mediation &middot; Zero Open Ports</text>
           </svg>
-          <figcaption><strong>Figure 1.</strong> The code forge provides identity, RBAC, object naming, human-delegated capability certificates, and edge relays—removing the need for a separate VPN control plane—while developer devices and heterogeneous BYO-compute peers communicate directly over multiplexed Iroh QUIC streams.</figcaption>
+          <figcaption><strong>Figure 1.</strong> The control plane provides SSO, four-principal RBAC, bounded delegation leases, and workspace discovery (starting attached to an existing Git host in Phase 1, with a conditional native forge in Phase 3), while developer clients and sandboxed Linux hosts communicate over pluggable QUIC/TLS channels with hard containment enforced at the MicroVM and host-proxy boundary.</figcaption>
         </figure>
 
-        <p>Because Iroh treats every peer symmetrically, this architecture makes <strong>Bring-Your-Own-Compute</strong> first-class without cloud lock-in: a personal desktop, an on-prem GPU cluster, and cloud spot VMs all register under the same identity plane, connecting directly peer-to-peer whenever NAT hole-punching succeeds.</p>
+        <p>Because the transport is pluggable (outbound HTTP/3 with TCP fallback for corporate firewalls, or Iroh P2P for direct LAN/homelab links), compute stays portable across <strong>explicitly tiered trust boundaries</strong>: untrusted personal boxes, org-managed workers, restricted release builders, and independent signing infrastructure—never treating all peers as equally trusted.</p>
 
         <a class="deep-dive-link" href="./identity-and-social-graph.html">
-          <span><strong>Deep Dive 01:</strong> Two-box identity gap, Mike Hostetler’s thread, Infisical, Lauren Tan’s social cues &amp; PR triage.</span>
-          <span>Read Identity &amp; Social Graph &rarr;</span>
+          <span><strong>Deep Dive 01:</strong> Two-box identity gap, four-principal SOX delegation, bounded revocation, Infisical &amp; Lauren Tan’s multiplayer social cues.</span>
+          <span>Read Identity &amp; Context &rarr;</span>
         </a>
       </section>
 
       <section id="s4">
         <h2><span class="sec-num">Section IV</span>Collapsing the Forge and the Sandbox: Jujutsu Meets Copy-on-Write</h2>
         <p>Fast networking and durable terminals solve only half the problem if spinning up an isolated workspace still takes minutes of cold checkout and dependency rebuilding. Standard Git worktrees—and stock <code>jj workspace add</code>—share the version-control object store but leave behind untracked build trees (<code>target/</code>, <code>node_modules/</code>, <code>.venv/</code>).</p>
-        <p>Pairing a <strong>copy-on-write filesystem (Btrfs subvolumes or reflinks)</strong> with <strong>Jujutsu (<code>jj</code>)</strong> changes workspace economics completely:</p>
+        <p>Pairing a <strong>copy-on-write storage layer</strong> with <strong>Jujutsu (<code>jj</code>)</strong> changes workspace economics completely:</p>
         <ul>
-          <li><strong>Millisecond warm clones:</strong> A read-only baseline subvolume holds both the repository and compiled build caches. Spawning a new agent sandbox becomes an instant <code>btrfs subvolume snapshot</code> (or <code>cp --reflink=always</code>) consuming near-zero extra disk blocks until files diverge.</li>
-          <li><strong>Agent-proof version control:</strong> <code>jj</code> auto-snapshots working copies, preserves immutable <strong>Change IDs</strong> across rewrites, keeps an undoable operation log, represents merge conflicts as <strong>first-class committed data</strong> (so parallel agents never wedge in detached HEADs), and ships a <strong>pluggable storage backend</strong> capable of sitting atop BLAKE3 <code>iroh-blobs</code> for massive monorepos.</li>
+          <li><strong>Fast warm clones (with an explicit VM storage path):</strong> A read-only warm baseline holds both the repository and compiled build caches. Because Firecracker consumes block devices (and lacks <code>virtio-fs</code>), Phase 1 pairs Firecracker with <strong>reflinked raw disk images</strong> (or <code>dm-thin</code>) on Btrfs/XFS—sharing data extents while writing minimal metadata—with Cloud Hypervisor + <code>virtio-fs</code> as the documented alternative.</li>
+          <li><strong>Agent-proof version control (opportunistic in Phase 1–2):</strong> <code>jj</code> auto-snapshots working copies, preserves immutable <strong>Change IDs</strong> across rewrites, keeps an undoable operation log, and represents merge conflicts as <strong>first-class committed data</strong>. Because Git remotes do not natively store <code>jj</code> Change IDs or operation logs, Phase 1 remains Git-native while supporting <code>jj</code> client-side, reserving a custom <code>iroh-blobs</code> storage backend for later scale gates.</li>
         </ul>
 
         <a class="deep-dive-link" href="./scale-and-skeptics.html#scion">
@@ -300,39 +301,39 @@
 
         <div class="capability-grid">
           <div class="cap-card">
-            <span class="cap-num">01 &middot; LIVE EXECUTION</span>
-            <h3>Zero-Cold-Start CI &amp; Streaming PTYs</h3>
-            <p>Pushing a <code>jj</code> change snapshots a warm Btrfs tree with populated caches, runs tests in milliseconds inside an offline MicroVM, and streams the live PTY straight into your local Rex window with automatic preview port forwarding.</p>
+            <span class="cap-num">01 &middot; WARM EXECUTION</span>
+            <h3>Fast Warm Sandboxes &amp; Streaming PTYs</h3>
+            <p>A pushed change clones a warm CoW disk image in milliseconds, boots a disposable egress-restricted MicroVM (targeting p95 under 5&nbsp;s to usable shell), and streams test output straight into your terminal adapter with mediated port forwarding.</p>
           </div>
 
           <div class="cap-card">
             <span class="cap-num">02 &middot; INTERACTIVE REVIEW</span>
-            <h3>“Fork This Live Agent” Checkpoints</h3>
-            <p>Every milestone binds a <code>jj</code> Change ID, a CoW filesystem snapshot, and an immutable Rex transcript (<code>iroh-blob</code>). Reviewers don’t just comment on static diffs—they fork a live agent at turn 12 with warm build state intact.</p>
+            <h3>“Fork Failed Workspace” Handoffs</h3>
+            <p>Every run emits an execution manifest binding exact commit, environment digest, CoW snapshot, and redacted/retention-bounded transcript. Phase 1 delivers a <strong>Workspace fork</strong> (reviewer gets independent permissions—never inheriting the agent’s credentials); structured <em>Agent continuation</em> and re-keyed <em>Process continuation</em> layer cleanly on top.</p>
           </div>
 
           <div class="cap-card">
             <span class="cap-num">03 &middot; PARALLELISM</span>
             <h3>Conflict-Tolerant Agent Swarms</h3>
-            <p>Fan out parallel agents across laptops, home servers, and cloud GPUs. <code>jj</code> speculatively merges overlapping edits with conflicts intact for a synthesizer agent or human to resolve, while <code>iroh-blobs</code> syncs artifacts P2P by BLAKE3 hash.</p>
+            <p>Fan out parallel agents across org-managed or tiered compute nodes. Conflict-tolerant commits let overlapping edits be inspected and synthesized cleanly, while content-addressed blobs share build caches without Git packfile overhead.</p>
           </div>
 
           <div class="cap-card">
             <span class="cap-num">04 &middot; ELASTIC FLEETS</span>
-            <h3>Zero-Admin Ephemeral Compute</h3>
-            <p>Spot VMs boot with a short-lived forge-signed capability cert, join <code>iroh-gossip</code>, stream <code>OSC 7501</code> status into your inbox, push signed <code>jj</code> commits back, and terminate—never touching <code>authorized_keys</code> or a VPN admin console.</p>
+            <h3>Zero-<code>sshd</code> Ephemeral Compute</h3>
+            <p>Workers join via bounded, Proof-of-Possession delegations and outbound QUIC/TLS—eliminating port 22, <code>authorized_keys</code> churn, and manual VPN enrollment while enforcing explicit compute trust tiers.</p>
           </div>
 
           <div class="cap-card">
             <span class="cap-num">05 &middot; VERIFIABILITY</span>
-            <h3>Cryptographic Agent Provenance</h3>
-            <p>Delegated Ed25519 sub-keys link every agent-authored commit to the authorizing human, the sandbox host, and the BLAKE3 hash of the full Rex transcript—turning SOX compliance and PR triage into native platform features.</p>
+            <h3>Four-Principal Provenance Receipts</h3>
+            <p>Signed receipts bind Policy Owner, Initiating Principal, Executing Workload, Approving Principal, exact inputs, and test evidence—supporting SOX change control and PR triage without claiming receipts alone replace runtime enforcement.</p>
           </div>
 
           <div class="cap-card">
-            <span class="cap-num">06 &middot; RESILIENCE</span>
-            <h3>Local-First Multiplayer Development</h3>
-            <p>With cached short-lived certs, <code>jj</code>’s CRDT-like operation log, and direct LAN/WAN Iroh QUIC, teammates keep syncing code and sharing live terminal panes even when disconnected from the central forge.</p>
+            <span class="cap-num">06 &middot; BOUNDED RESILIENCE</span>
+            <h3>Local Work Under Disconnected Leases</h3>
+            <p>Isolated local builds and edits continue under bounded existing leases during temporary disconnection, while new privileged sessions, external secret access, and merges strictly require fresh authoritative policy.</p>
           </div>
         </div>
       </section>
@@ -347,9 +348,22 @@
           <span>Read Supply-Chain &amp; CI &rarr;</span>
         </a>
 
-        <h3>What’s Structurally Essential vs. What’s an Opinionated Bet</h3>
-        <p>Several groups across the industry are attacking slices of this problem independently, and a viable “composable incumbent” convergence (GitHub or Entire + cloud MicroVMs + <code>iron-proxy</code> + SPIFFE/Infisical) is genuinely plausible. Aside from <strong>Entire</strong> and Anthropic’s internal <strong>Scion</strong>, however, few efforts are rethinking the code host itself—leaving security and latency seams between every stitched-together vendor. To stay intellectually honest, this document explicitly separates <strong>structural invariants</strong> (steps forward almost any winning post-2026 stack must take) from our <strong>opinionated design bets</strong>:</p>
-        <p><strong>Structurally essential invariants:</strong> (1) zero ambient long-lived secrets in dev/CI sandboxes; (2) human-rooted delegated accountability rather than machine keys or ephemeral bot accounts; (3) warm, disposable, egress-restricted sandboxes; (4) content-addressed, hash-pinned build inputs; and (5) structured triage and organizational/domain authority signals for high-volume agent output.</p>
+        <h3>Three-Category Taxonomy: Invariants, Objectives, and Implementation Bets</h3>
+        <p>Several groups across the industry are attacking slices of this problem independently, and rival convergences—a “composable incumbent” stack (GitHub or Entire + cloud MicroVMs + <code>iron-proxy</code> + SPIFFE/Infisical) or a browser-first cloud walled garden like <strong>Replit</strong>—are genuinely plausible. Following our two-round <a href="https://github.com/deepwatrcreatur/next-gen-code-forge/blob/main/docs/discussions/01-architecture-and-essential-vs-opinionated-review.md" target="_blank" rel="noopener">multi-agent architecture deliberation</a>, we separate this design into three explicit categories:</p>
+
+        <p><strong>A. Security &amp; Correctness Invariants</strong> <em>(must hold or the system is unsafe or incorrect, regardless of product strategy):</em></p>
+        <ol>
+          <li><strong>Credential &amp; release isolation:</strong> Untrusted code can neither read nor <em>cause the use of</em> release, publish, or ref-write authority except through a policy-mediated request; release artifacts build from clean, hermetic inputs—never warm caches.</li>
+          <li><strong>Complete mediation:</strong> Every effect crossing the sandbox boundary (including interactive panes, PTY streams, and blob transfers) passes through an enforcement point outside the sandbox—enforced by the VM/host boundary, not by a terminal adapter.</li>
+          <li><strong>Bounded delegation &amp; revocation:</strong> Every delegation carries an explicit scope, TTL, and maximum staleness bound; live streams close actively on expiry; partitioned hosts cannot learn of revocations instantaneously, so disconnected work is strictly capped by lease expiry and requires fresh online authorization before admission or external secret access.</li>
+          <li><strong>Four-principal separation &amp; automation succession:</strong> <em>Policy Owner</em>, <em>Initiating Principal</em>, <em>Executing Workload</em>, and <em>Approving Principal</em> are distinct roles (the workload—and, where SOX policy requires, its delegator—can never satisfy independent review), with named team succession so offboarding a human does not break scheduled automation.</li>
+          <li><strong>Tested-tree integrity:</strong> The tree admitted or merged matches the exact tree validated under recorded inputs and policy, or is retested after integration.</li>
+          <li><strong>Evidence integrity:</strong> Signed receipts are audit evidence (not runtime enforcement) whose evidentiary strength reflects the trust tier of the issuing host.</li>
+        </ol>
+
+        <p><strong>B. Product Objectives</strong> <em>(measurable outcomes, not security laws):</em> Fast warm workspace provisioning (distinguishing snapshot creation from time-to-running-test), reproducible workspace handoff, offline builds paired with policy-controlled LLM inference egress, bounded review capacity, and transcript redaction/retention.</p>
+
+        <p><strong>C. Implementation Bets</strong> <em>(replaceable mechanisms where viable rivals exist):</em></p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -362,36 +376,49 @@
             <tbody>
               <tr>
                 <td><strong>Platform shape</strong></td>
-                <td>Unified forge owning identity, work graph &amp; execution fabric</td>
+                <td>Execution authority first; conditional unified forge in Phase 3</td>
                 <td>Composable best-of-breed SaaS glued via SPIFFE/OIDC/MCP</td>
               </tr>
               <tr>
                 <td><strong>Transport</strong></td>
-                <td>Pluggable QUIC with <strong>Iroh + Biscuit</strong> as local-first v1</td>
-                <td>Cloud-edge outbound HTTP/3 reverse tunnels or Tailscale (no P2P)</td>
+                <td>Pluggable QUIC: outbound HTTP/3 (+TCP fallback) or Iroh + Biscuit</td>
+                <td>Tailscale (<code>tsnet</code>) or cloud-only HTTPS/WebSockets (no P2P)</td>
               </tr>
               <tr>
                 <td><strong>Version control</strong></td>
-                <td><strong>Jujutsu (<code>jj</code>)</strong> + Btrfs CoW + <code>iroh-blobs</code></td>
+                <td>Git-compatible Phase 1; opportunistic <code>jj</code> + CoW + BLAKE3 blobs</td>
                 <td>Git + Checkpoints (Entire) or server-only VFS (Scion)</td>
               </tr>
               <tr>
                 <td><strong>Developer UX</strong></td>
-                <td>Durable terminal-native PTYs (<strong>Rex</strong> / <code>libghostty</code>)</td>
-                <td>Browser-first or IDE-native agent canvases where PTYs fade out</td>
+                <td>Durable terminal adapter (Rex proprietary / open fallback)</td>
+                <td>Browser-first agent canvases with managed cloud filesystems (<strong>Replit</strong>)</td>
               </tr>
               <tr>
                 <td><strong>Compute model</strong></td>
-                <td>Symmetric <strong>BYO-compute</strong> (homelabs, on-prem GPUs, cloud)</td>
-                <td>Fully managed cloud-only sandboxes (zero host/Btrfs ops)</td>
+                <td>Org-managed Linux first; explicitly tiered BYO-compute later</td>
+                <td>Fully managed cloud-only sandboxes (Replit, Modal, Daytona)</td>
               </tr>
               <tr>
-                <td><strong>Social ranking</strong></td>
-                <td>Guardrailed <strong>Dual Authority Graph</strong> (org chart + SNA)</td>
-                <td>Explicit-only <code>CODEOWNERS</code> + evals + blinded review (Ehiko)</td>
+                <td><strong>Triage &amp; context</strong></td>
+                <td>Explicit <code>CODEOWNERS</code> + quotas + evals (+ ephemeral path hints in Phase 3)</td>
+                <td>Automated evals only (Trails) or blinded review (Ehiko)</td>
               </tr>
             </tbody>
           </table>
+        </div>
+
+        <h3>Staged Roadmap &amp; Explicit Phase Gates (“Execution Authority First, Forge Second”)</h3>
+        <p>Building a clean-break Git host, custom <code>jj</code> backend, P2P mesh, and terminal stack in v1 is a fatal scope trap. Instead, the thesis is structured into three falsifiable phases:</p>
+        <ol>
+          <li><strong>Phase 1 — GitHub/GitLab-attached Delegated Warm-Workspace Authority (MVP):</strong> Single Linux host configuration (Firecracker + reflinked raw disk images, or Cloud Hypervisor + <code>virtio-fs</code>), external secret/egress proxy, four-principal delegation receipts, and <em>“Fork failed workspace”</em> handoff on ordinary Git PRs. <em>Exit gate:</em> beat a well-configured incumbent (SHA-pinned Actions + egress proxy + OIDC) on time-to-reproduce-failure with zero reachable publish/write credentials inside the sandbox.</li>
+          <li><strong>Phase 2 — Portability (independent bets, not one mandatory migration):</strong> Add pluggable transports (HTTP/3 with TCP fallback, Iroh), tiered BYO-compute, and opportunistic client-side <code>jj</code> support—each justified independently by observed limits.</li>
+          <li><strong>Phase 3 — Native Unified Forge (conditional go/no-go gate):</strong> Proceed <em>only</em> if Phase 1–2 evidence proves incumbent APIs cannot deliver required guarantees (such as atomic policy evaluation across ref updates, delegation state, and tested-tree integrity). If Phase 1–2 solves the problem atop GitHub/GitLab, staying an external execution authority is itself a valid success.</li>
+        </ol>
+
+        <div class="callout">
+          <span class="callout-label">Deliberation Lineage</span>
+          <p>This revision incorporates the consensus and preserved dissents from our two-round, five-seat <code>agent-roundtable</code> review (Codex CLI, Claude CLI, DeepSeek API, GitHub Copilot CLI, and Antigravity/Gemini): <a href="https://github.com/deepwatrcreatur/next-gen-code-forge/blob/main/docs/discussions/01-architecture-and-essential-vs-opinionated-review.md" target="_blank" rel="noopener">Read Discussion 01 in full &rarr;</a></p>
         </div>
 
         <h3>Four Engineering Sharp Edges to Plan Around</h3>
@@ -437,7 +464,7 @@
               <tr>
                 <td><strong>Social authority &amp; next-gen forges</strong></td>
                 <td>Lauren Tan (<code>@poteto</code>), <a href="./scale-and-skeptics.html#entire">Entire (<code>@goentire</code>)</a>, Radicle, Tangled, Ehiko (<code>@akim_kern</code>)</td>
-                <td>Agent checkpoints + Dual Authority Graph for triage &amp; optional blinded review proofs</td>
+                <td>Agent checkpoints + explicit org roles, admission quotas &amp; optional blinded review proofs</td>
               </tr>
             </tbody>
           </table>
