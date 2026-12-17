@@ -241,6 +241,45 @@
         <p>Alongside <strong><code>nixbuild.net</code></strong> (which already pairs OIDC federation with <strong>Biscuit</strong> authorization policies in the Nix ecosystem), NixCI’s work validates eliminating long-lived CI and cache keys. It also exposes the <strong>issuer-side ceiling</strong> that no downstream verifier can solve alone: NixCI is a <em>token verifier</em>. When upstream is standard GitHub Actions OIDC, NixCI receives a coarse, workflow-scoped bearer JWT—proving which repository workflow ran, not which accountable human initiated or approved a delegated agent task, and still vulnerable to bearer replay if leaked before expiry.</p>
         <p>Rather than competing with systems like NixCI or Attic caches, a <strong>Workspace-Native Forge</strong> (or its Phase 1 Execution Authority) acts as a stronger upstream <strong>four-principal OIDC and Biscuit issuer</strong>—feeding NixCI, binary caches, Infisical, and cloud IAM richer, Proof-of-Possession-bound assertions that bind the exact workspace digest to a human-rooted delegation chain.</p>
 
+        <h3 id="hosted-key-honeypots">The Static-Key Honeypot Pattern: From CI Platforms to Hosted AI Consoles</h3>
+        <p>The case against long-lived, pasted bearer keys is not theoretical, nor is it unique to any single vendor. Across five years of developer-tooling incidents—spanning CI platforms, build utilities, and hosted AI consoles—the exact same architectural failure keeps repeating whenever a multi-tenant platform stores static third-party credentials on users’ behalf:</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Incident Class &amp; Era</th>
+                <th>What Was Exposed</th>
+                <th>Why Remediation Hurts</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>CI Utility Exfiltration</strong><br /><span style="color:var(--text-faint)">e.g., Codecov bash uploader (2021)</span></td>
+                <td>Static cloud, npm, and Git tokens exported into CI environment variables</td>
+                <td>Every customer had to audit logs and rotate every ambient secret ever passed through affected pipelines</td>
+              </tr>
+              <tr>
+                <td><strong>Hosted CI Vault Compromise</strong><br /><span style="color:var(--text-faint)">e.g., CircleCI breach (2023)</span></td>
+                <td>Customer-uploaded third-party API keys, OAuth tokens, and SSH keys stored centrally</td>
+                <td>Deleting keys in the CI UI could not stop stolen copies; teams had to manually rotate credentials across every downstream provider</td>
+              </tr>
+              <tr>
+                <td><strong>Runner-Memory Dumping</strong><br /><span style="color:var(--text-faint)">e.g., <code>tj-actions</code> &amp; GhostAction (2025)</span></td>
+                <td>Live workflow secrets and broad bearer tokens scraped from ephemeral CI VM memory</td>
+                <td>Showed that disposable VMs alone do not protect raw bearer secrets once they enter the untrusted workload’s memory space</td>
+              </tr>
+              <tr>
+                <td><strong>Hosted AI Console / Router Key Leaks</strong><br /><span style="color:var(--text-faint)">e.g., OpenCode Console legacy-server breach (Oct 2026)</span></td>
+                <td>Pasted third-party LLM provider API keys (OpenAI, Anthropic, Google) on a decommissioning-phase hosted console</td>
+                <td>Transferable bearer keys were replayed immediately by external distillation clusters—triggering overnight billing spikes, manual multi-lab key revocation, and ToS refund friction over “customer-managed” keys</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p><strong>The structural lesson:</strong> Moving static API keys out of agent sandboxes into a centralized hosted console or model router merely shifts the honeypot one hop upward. Under this architecture, two controls break that pattern together: (1) <strong>strict separation of duties</strong>—the code host and execution authority <em>never</em> store raw third-party LLM, cloud, or publish keys (keeping real credentials in customer-owned vaults and boundary proxies like Infisical <em>Agent Vault</em> or <code>iron-proxy</code>), and (2) <strong>task-scoped TTL and spend attenuation</strong> so any single compromised workspace hits a narrow budget and time ceiling rather than draining an entire organization’s billing account overnight. <em>Honest industry gap:</em> while direct AI lab APIs still rely heavily on static <code>sk-...</code> bearer keys, teams can bridge the gap today by routing frontier models through IAM/OIDC-federated cloud endpoints (AWS Bedrock, GCP Vertex AI, Azure AI Foundry) behind their own boundary proxy—until direct model providers adopt Workload Identity Federation with Proof-of-Possession, just as AWS, npm, and NixCI have begun doing.</p>
+
         <h3 id="git-bolt">Object-Layer Hygiene: <code>git-bolt</code> (BLAKE3 Overlays for Stock Git)</h3>
         <p>At the repository object layer, <a href="https://github.com/servil-software-factory/git-bolt" target="_blank" rel="noopener"><strong><code>git-bolt</code></strong></a> (highlighted by BLAKE3 co-author Zooko) offers a practical Phase 1 bridge: a transparent Git-hook overlay that stamps every commit and digest-bound tag with a <strong>256-bit BLAKE3 hash</strong> of the full tree and prior history without breaking stock Git or GitHub compatibility. Because <code>iroh-blobs</code> already speaks native BLAKE3, this pattern lets a GitHub-attached Phase 1 Execution Authority bind <em>Tested-Tree Integrity</em> and release receipts to a canonical BLAKE3 tree root before any repo migration. Its boundary is equally clear: <code>git-bolt</code> hardens object integrity against hash weaknesses (moving off SHA-1/SHA1DC), <strong>not</strong> authority or execution—an attacker with a stolen PAT or hijacked CI runner can still stamp malicious code with a valid BLAKE3 hash unless paired with admission-gate verification, externalized secrets, and isolated sandboxes.</p>
       </section>
