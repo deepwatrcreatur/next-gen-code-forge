@@ -33,7 +33,7 @@
     <aside class="toc" aria-label="Table of contents">
       <p class="toc-title">On This Page</p>
       <ol>
-        <li><a href="#two-boxes">1. The Two-Box Identity Gap</a></li>
+        <li><a href="#two-boxes">1. Identity Gap &amp; Parallel Auth</a></li>
         <li><a href="#hostetler">2. Human-Rooted Delegation</a></li>
         <li><a href="#infisical">3. Infisical &amp; Enterprise Vaults</a></li>
         <li><a href="#social-graph">4. Org Charts &amp; Social Cues</a></li>
@@ -85,6 +85,50 @@
         </div>
 
         <p>In fact, “identity” inside a next-generation execution platform spans <strong>three distinct layers</strong> that must work together without blurring into one another: <strong>(1) Transport Identity</strong> (QUIC/mTLS keys on the wire), <strong>(2) Hard Authorization &amp; Delegation</strong> (bounded, four-principal permissions supporting SOX change control), and <strong>(3) Organizational &amp; Path Context</strong> (explicit roles plus strictly advisory, ephemeral reviewer context for multiplayer coordination and triage).</p>
+
+        <h3 id="parallel-auth">Two Parallel Authorization Systems—and How Integration Solves Them</h3>
+        <p>When teams bolt AI agents onto today’s DevOps stack, that two-box gap compounds into <strong>two parallel systems of authorization</strong> operating across separate vendors: <strong>System A (Code-Host Authority)</strong> in GitHub, GitLab, or Entire—governing branches, <code>CODEOWNERS</code>, PR approvals, tags, and merges—and <strong>System B (Execution, Network &amp; Secret Authority)</strong> across Modal/Daytona/Buildkite, Tailscale/SSH CAs, AWS IAM, Infisical, and binary caches. Even when both authenticate humans against the same SSO provider, the chain snaps the instant work moves from a human to an ephemeral agent:</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Failure Mode</th>
+                <th>What Breaks Across Two Parallel Systems</th>
+                <th>How Unified Code + Workspace Authority Fixes It</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Privilege laundering at the glue layer</strong></td>
+                <td>Bridged via static PATs, shared <code>ci-runner</code> keys, webhook secrets, or coarse workflow-scoped OIDC bearer JWTs</td>
+                <td><span class="badge badge-yes">Unified PoP</span> One Capability CA mints task-scoped, Proof-of-Possession child keys per workspace—zero glue tokens or identity collapse</td>
+              </tr>
+              <tr>
+                <td><strong>Split-brain revocation &amp; zombie sessions</strong></td>
+                <td>Revoking a human or task in System A leaves remote sandboxes, SSH/PTY sessions, and cached tokens alive in System B</td>
+                <td><span class="badge badge-yes">Bounded Lease</span> Single policy engine enforces <code>TTL + max staleness</code>, actively closing open PTY/QUIC streams and failing closed on new forks or merges</td>
+              </tr>
+              <tr>
+                <td><strong>Broken SOX auditability</strong></td>
+                <td>System A logs who approved a PR; System B logs only that a webhook triggered <code>sandbox-89</code></td>
+                <td><span class="badge badge-yes">4-Principal Chain</span> One unbroken cryptographic receipt binds Policy Owner, Initiating Human, Executing Workload, and Independent Approver</td>
+              </tr>
+              <tr>
+                <td><strong>Unsafe or dead debugging handoffs</strong></td>
+                <td>Code host shows dead text logs while the failing sandbox is torn down or locked inside the agent’s credential context</td>
+                <td><span class="badge badge-yes">Safe Fork</span> <em>“Fork Failed Workspace”</em> clones the CoW snapshot + <code>jj</code> state into a fresh MicroVM under the <em>reviewer’s</em> own PoP capability—zero credential bleed</td>
+              </tr>
+              <tr>
+                <td><strong>Weak tested-tree provenance</strong></td>
+                <td>External CI posts an advisory webhook check while the code host merges a mutable ref or tag (<code>@v4</code>)</td>
+                <td><span class="badge badge-yes">BLAKE3 Binding</span> Offline MicroVM signs the exact 256-bit BLAKE3 tree root (bridged on stock Git via <a href="./supply-chain-and-ci.html#git-bolt"><code>git-bolt</code></a>-style overlays in Phase 1) verified at merge/release gates</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p><strong>What stays intentionally separate:</strong> Unifying code and workspace authorization does <em>not</em> mean collapsing everything into one monolithic super-vault. Two boundaries stay deliberately distinct: (1) <strong>Enterprise secrets and production IAM</strong> remain in dedicated vaults and downstream verifiers—the unified forge acts as a stronger upstream four-principal OIDC/Biscuit issuer for Infisical (<em>Agent Vault</em>), Paradigm’s <code>iron-proxy</code>, <a href="./supply-chain-and-ci.html#nixci-wif">NixCI / <code>nixbuild.net</code></a>, and AWS IAM; and (2) <strong>Hard authorization vs. advisory org context</strong> remain strictly separated so social or role cues inform triage and bot negotiation without ever silently granting merge or release privileges. And via the Phase 1 Execution Authority model (<a href="./scale-and-skeptics.html#two-vendor-seams">see the four two-vendor seams &rarr;</a>), teams get this unified execution and outbound federation layer attached directly to GitHub or GitLab before ever migrating repositories.</p>
       </section>
 
       <section id="hostetler">
