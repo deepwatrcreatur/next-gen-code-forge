@@ -280,6 +280,50 @@
 
         <p><strong>The structural lesson:</strong> Moving static API keys out of agent sandboxes into a centralized hosted console or model router merely shifts the honeypot one hop upward. Under this architecture, two controls break that pattern together: (1) <strong>strict separation of duties</strong>—the code host and execution authority <em>never</em> store raw third-party LLM, cloud, or publish keys (keeping real credentials in customer-owned vaults and boundary proxies like Infisical <em>Agent Vault</em> or <code>iron-proxy</code>), and (2) <strong>task-scoped TTL and spend attenuation</strong> so any single compromised workspace hits a narrow budget and time ceiling rather than draining an entire organization’s billing account overnight. <em>Honest industry gap:</em> while direct AI lab APIs still rely heavily on static <code>sk-...</code> bearer keys, teams can bridge the gap today by routing frontier models through IAM/OIDC-federated cloud endpoints (AWS Bedrock, GCP Vertex AI, Azure AI Foundry) behind their own boundary proxy—until direct model providers adopt Workload Identity Federation with Proof-of-Possession, just as AWS, npm, and NixCI have begun doing.</p>
 
+        <h3 id="end-to-end-kill-chain">End-to-End Case Study: The Five-Link Workstation-to-Prod Kill Chain</h3>
+        <p>Whereas the incidents above isolate single failure modes, <strong>1Password’s candid December 17, 2026 Root Cause Analysis</strong> of its November 19, 2026 intrusion (<a href="https://x.com/GrahamHelton3/status/2133634107728957557" target="_blank" rel="noopener">red-team summary</a>) illustrates how five legacy developer-stack assumptions chain together—while simultaneously validating the power of architectural isolation. First, credit where due: <strong>1Password’s zero-knowledge vault architecture held completely</strong> (zero customer vaults, master passwords, or decryption keys were exposed), and publishing a detailed public RCA sets an industry benchmark for transparency. The lesson is structural: if even a premier security organization can be hit by this exact sequence, the standard GitHub + SSH + bearer-CLI-token workflow is fragile by design:</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Kill-Chain Step</th>
+                <th>Legacy Stack Assumption</th>
+                <th>Workspace-Native Forge Control That Breaks It</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1. Malicious coding-challenge repo run on personal machine</strong></td>
+                <td>Untrusted code executes natively under a real OS user</td>
+                <td><span class="badge badge-yes">CoW MicroVM</span> Untrusted repos and builds run inside disposable, egress-locked MicroVMs—never on a host OS holding personal or work state</td>
+              </tr>
+              <tr>
+                <td><strong>2. Lateral pivot to work device over existing SSH</strong></td>
+                <td>Persistent machine-to-machine <code>sshd</code> / SSH trust across security tiers</td>
+                <td><span class="badge badge-yes">No <code>sshd</code> + Tiers</span> Tier 1 personal devices have zero lateral shell reach into Tier 2/3 corporate hosts; workspace leases are task-scoped and short-lived</td>
+              </tr>
+              <tr>
+                <td><strong>3. Stolen GitHub CLI (<code>gh</code>) OAuth bearer token</strong></td>
+                <td>Transferable bearer access/refresh tokens readable on disk or keychain</td>
+                <td><span class="badge badge-yes">Hardware PoP</span> Non-exportable hardware-backed DPoP / PoP keys plus narrow per-workspace scopes make copied tokens useless off-box</td>
+              </tr>
+              <tr>
+                <td><strong>4. Private repo cloning &amp; CI/CD secret harvesting</strong></td>
+                <td>Ambient CI secrets reachable via broad developer repo/workflow scope</td>
+                <td><span class="badge badge-yes">External Proxy</span> Raw CI/cloud secrets stay outside build VMs behind boundary proxies (Infisical <em>Agent Vault</em> / <code>iron-proxy</code>)</td>
+              </tr>
+              <tr>
+                <td><strong>5. Malicious release pushed directly to production</strong></td>
+                <td>Single-principal authority lets one compromised account ship unreviewed code</td>
+                <td><span class="badge badge-yes">4-Principal Quorum</span> Independent human approval (M-of-N release quorum) + clean hermetic builders verifying a signed BLAKE3 tested-tree digest</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p><strong>Why fixing one link is not enough:</strong> In December 2026, GitHub CLI 2.108 switched new logins to expiring OAuth access tokens, and Vercel CTO Malte Ubl (<a href="https://x.com/cramforce/status/2133574564630372807" target="_blank" rel="noopener"><code>@cramforce</code></a>) rightly argued that local CLIs must go further to <strong>hardware-backed DPoP (RFC 9449)</strong> so malware cannot steal and replay long-lived refresh tokens. Yet hardware DPoP alone only breaks <em>Link 3</em> (off-box token replay); an attacker riding a compromised workstation in place can still abuse unlocked local sessions unless paired with <strong>VM containment (Link 1), zero persistent SSH lateral surface (Link 2), externalized CI secrets (Link 4), and independent M-of-N production approval (Link 5)</strong>.</p>
+
         <h3 id="git-bolt">Object-Layer Hygiene: <code>git-bolt</code> (BLAKE3 Overlays for Stock Git)</h3>
         <p>At the repository object layer, <a href="https://github.com/servil-software-factory/git-bolt" target="_blank" rel="noopener"><strong><code>git-bolt</code></strong></a> (highlighted by BLAKE3 co-author Zooko) offers a practical Phase 1 bridge: a transparent Git-hook overlay that stamps every commit and digest-bound tag with a <strong>256-bit BLAKE3 hash</strong> of the full tree and prior history without breaking stock Git or GitHub compatibility. Because <code>iroh-blobs</code> already speaks native BLAKE3, this pattern lets a GitHub-attached Phase 1 Execution Authority bind <em>Tested-Tree Integrity</em> and release receipts to a canonical BLAKE3 tree root before any repo migration. Its boundary is equally clear: <code>git-bolt</code> hardens object integrity against hash weaknesses (moving off SHA-1/SHA1DC), <strong>not</strong> authority or execution—an attacker with a stolen PAT or hijacked CI runner can still stamp malicious code with a valid BLAKE3 hash unless paired with admission-gate verification, externalized secrets, and isolated sandboxes.</p>
       </section>
