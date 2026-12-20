@@ -36,8 +36,9 @@
       <ol>
         <li><a href="#overview">1. Why Enki Forge Matters</a></li>
         <li><a href="#strengths">2. Six Strong Alignments</a></li>
-        <li><a href="#gaps">3. Five Remaining Gaps</a></li>
-        <li><a href="#verdict">4. Bottom Line</a></li>
+        <li><a href="#gaps">3. Five Key Differences</a></li>
+        <li><a href="#interop">4. Operating Points &amp; Interop</a></li>
+        <li><a href="#verdict">5. Bottom Line</a></li>
       </ol>
       <hr class="toc-divider" />
       <p class="toc-title">More Field Notes</p>
@@ -131,8 +132,14 @@
         </div>
       </section>
 
+      <section id="interop">
+        <h2><span class="sec-num">04</span>Distinct Operating Points—and Where Both Designs Can Compose</h2>
+        <p>Those five differences are not accidental omissions—they reflect two genuinely distinct, valid operating points. Enki Forge optimizes for a <strong>zero-dependency sovereign exit from GitHub today</strong> built around Erlang/OTP supervision, embedded Barrel DocDB, and cross-OS (<code>KVM</code>, Apple Silicon Hypervisor, FreeBSD <code>bhyve</code>) batch CI. Our Phase 1 Execution Authority deliberately takes the opposite entry point: attaching to GitHub or GitLab first to solve enterprise separation of duties, compromised-internal-writer defense, and interactive Linux CoW workspace forks.</p>
+        <p>Because both designs converge on hardware-isolated MicroVMs and outbound-only workers, the cleanest bridge is <strong>protocol-level interoperability</strong> rather than expecting either stack to rewrite its runtime. Our reusable pieces—externalized boundary-proxy mediation, four-principal OIDC/Biscuit delegation schemas, externally attested BLAKE3 tested-tree receipts, and safe zero-authority-default reviewer forks—could attach to a self-hosted Enki Forge over the same webhook/OIDC/rulesets seam built for GitHub and GitLab, while Enki’s <code>beam_microvm</code> and outbound-HTTPS worker architecture fits naturally as a pluggable compute backend inside our worker tier.</p>
+      </section>
+
       <section id="verdict">
-        <h2><span class="sec-num">04</span>Bottom Line</h2>
+        <h2><span class="sec-num">05</span>Bottom Line</h2>
         <div class="callout teal">
           <span class="callout-label">Assessment</span>
           <p><strong>Enki Forge is serious, craft-driven shipped engineering</strong>—one of the strongest open-source validations that default-offline (<code>network: none</code>) MicroVM CI, outbound-HTTPS BYO runners, and sovereign zero-bloat ops can ship cleanly together. Where our design-phase Workspace-Native Forge targets a different operating point is the jump from <em>sovereign batch-CI Git forge</em> to <strong>interactive forkable CoW workspaces (with safe zero-authority reviewer forks), compromised-internal-writer defense, and four-principal hardware-PoP delegation</strong>.</p>
