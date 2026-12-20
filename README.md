@@ -13,9 +13,9 @@ GitHub made the *static text diff* the atomic unit of software collaboration. Th
 To welcome high-level readers without sacrificing engineering depth, the site separates a **plain-English Executive & Product Overview** (~5 min read, minimal jargon) from three focused **Technical Deep-Dive Companion Pages**:
 
 1. **[Plain-Language Overview (`index.html`)](https://deepwatrcreatur.github.io/next-gen-code-forge/)** *(Start here — accessible to executives, PMs, and generalists)*
-   - Why GitHub-era tooling breaks under parallel AI coding agents
-   - The core idea in plain English (with a simple 3-box conceptual diagram)
-   - Six practical unlocks, the three-phase rollout (*Execution Authority First, Conditional Native Forge Second*), and a comparison against GitHub, **Replit**, **Entire**, and Anthropic’s **Scion**
+   - Explicit Project Status (*Architecture Specification — Design Phase*), Phase 1 GitHub/GitLab boundaries up front, and the Four-Layer mental model
+   - Why GitHub-era tooling breaks under parallel AI coding agents and the core idea in plain English (with a 3-box conceptual diagram)
+   - Four practical unlocks, the three-phase rollout (*Execution Authority First, Conditional Native Forge Second*) with kill criteria, and a dated comparison against GitHub, **Replit**, **Entire**, forkable sandboxes, and Anthropic’s **Scion**
    - Non-negotiable guarantees vs. replaceable choices, plus *"Choose Your Depth"* links into the technical pages
 
 2. **[Deep Dive 01 — Identity, Delegated Authority & Context Hints (`identity-and-social-graph.html`)](https://deepwatrcreatur.github.io/next-gen-code-forge/identity-and-social-graph.html)**
@@ -40,13 +40,14 @@ To welcome high-level readers without sacrificing engineering depth, the site se
    - **Part 6 — Formal Technical Reference:** Unbundling SSH’s six jobs, formal Security & Correctness Invariants, engineering sharp edges, and the Ecosystem Lineage table
 
 5. **[Field Notes / Blog (`blog/index.html`)](https://deepwatrcreatur.github.io/next-gen-code-forge/blog/index.html)** *(Timely reviews, incident autopsies & ecosystem comparisons)*
-   - **01 — Enki Forge Review:** Sovereign air-gapped MicroVM CI (`beam_microvm`, outbound-HTTPS runners, repo-scoped MCP) and the five gaps beyond batch runners
+   - **01 — Enki Forge Review:** Sovereign default-offline MicroVM CI (`beam_microvm`, outbound-HTTPS runners, repo-scoped MCP) and five architectural trade-offs beyond batch runners
    - **02 — Why GitHub Codespaces Never Became the Workspace-Native Forge:** Plus how homelab trust shortcuts (`Rune 1.4`, `devsky.cloud`, flat tailnets) trap dev tools—and how 2026 clean-sheet Boundary + `rcarmo/rexweb` escapes the trap
-   - **03 — The December 2026 Developer-Security Inflection:** 1Password’s RCA & Linux deprecation, Vite `CVE-2026-140097`, macOS `securityd`, Anthropic’s sandbox clarification, DPoP, and `SSHush`
-   - **04 — Who Owns Agent Identity?:** Stripe + OpenRouter, WorkOS Agent Auth, Cloudflare Sandboxes, Entire MCP, and the four-layer division of labor
+   - **03 — The December 2026 Developer-Security Inflection:** 1Password’s RCA & canonical five-link kill-chain table (with Phase 1 boundaries), corporate Linux deprecation debate, Vite `CVE-2026-140097`, macOS `securityd`, Anthropic’s sandbox clarification, DPoP, and `SSHush`
+   - **04 — Who Owns Agent Identity?:** Stripe + OpenRouter (announced acquisition), WorkOS Agent Auth, Cloudflare Sandboxes, Entire MCP, and the four-layer division of labor
 
 6. **[Embedded Multi-Agent Deliberation Archive (`docs/discussions/`)](./docs/discussions/README.md)**
-   - **[Discussion 01](./docs/discussions/01-architecture-and-essential-vs-opinionated-review.md):** Full 2-round, 5-seat `agent-roundtable` review (Codex CLI, Claude CLI, DeepSeek API, GitHub Copilot CLI, and Antigravity/Gemini) documenting genuine convergence, technical corrections, and preserved dissents.
+   - **[Discussion 01](./docs/discussions/01-architecture-and-essential-vs-opinionated-review.md):** Full 2-round, 5-seat `agent-roundtable` review of baseline `d240dcc` (Codex CLI, Claude CLI, DeepSeek API, GitHub Copilot CLI, and Antigravity/Gemini).
+   - **[Discussion 02](./docs/discussions/02-site-and-field-notes-review.md):** Full 2-round, 5-seat `roundtable-mcp` review of baseline `5a97113` (all 4 monograph pages + 4 Field Notes), closing the Tier-0 Control Plane and Poisoned Workspace Fork gaps, defining Phase 1 boundaries, and hardening competitor fairness and formal invariants.
 
 ---
 

@@ -53,8 +53,8 @@
       <header>
         <p class="breadcrumb"><a href="../index.html">The Workspace-Native Forge</a> / <a href="./index.html">Field Notes</a> / 01</p>
         <p class="kicker">Field Note 01 &middot; Architecture Review</p>
-        <h1>Enki Forge Review: Sovereign Air-Gapped MicroVM CI—and the Five Gaps Beyond Batch Runners</h1>
-        <p class="subtitle">Benoît Chesneau’s Erlang/OTP forge ships real hardware-isolated, default-offline MicroVM CI and outbound-HTTPS runners in one self-contained server. Here is where it converges with our security model—and where a Workspace-Native Forge still goes further.</p>
+        <h1>Enki Forge Review: Sovereign Offline-Default MicroVM CI—and Five Trade-Offs Beyond Batch Runners</h1>
+        <p class="subtitle">Benoît Chesneau’s Erlang/OTP forge ships real hardware-isolated, default-offline MicroVM CI and outbound-HTTPS runners in one self-contained server. Here is where its documented behavior (as of December 2026) converges with our security model—and where our Workspace-Native Forge design targets go further.</p>
         <div class="meta">
           <span>December 19, 2026</span>
           <span>&middot;</span>
@@ -78,53 +78,53 @@
       <section id="strengths">
         <h2><span class="sec-num">02</span>Six Areas Where Enki Forge Aligns Directly With Our Thinking</h2>
         <ol>
-          <li><strong>Air-gapped (<code>network: none</code>) hardware-isolated MicroVM CI by default:</strong> Every job boots in a fresh <code>beam_microvm</code> guest (Linux KVM, macOS Apple Silicon Hypervisor, or FreeBSD <code>bhyve</code>) with zero outbound network access by default. Even Docker builds (<code>docker: true</code>) run a private <code>dockerd</code> <em>inside</em> the MicroVM—eliminating host Docker-socket exposure completely.</li>
+          <li><strong>Default-offline (<code>network: none</code>) hardware-isolated MicroVM CI:</strong> Every job boots in a fresh <code>beam_microvm</code> guest (Linux KVM, macOS Apple Silicon Hypervisor, or FreeBSD <code>bhyve</code>) with default-deny guest networking. Even Docker builds (<code>docker: true</code>) run a private <code>dockerd</code> <em>inside</em> the MicroVM—eliminating host Docker-socket exposure completely.</li>
           <li><strong>Outbound-HTTPS BYO-compute runners (<code>enki_runner</code>):</strong> External Linux KVM and Apple Silicon workers connect <em>outbound</em> over HTTPS to the forge—zero open inbound firewall ports and zero inbound <code>sshd</code>, closely matching our Boundary-style worker model.</li>
           <li><strong>Hardened external-PR and cache-poisoning defaults:</strong> External fork PRs, non-writer pushes, and untrusted manual refs pause in <em>Waiting Approval</em>, withhold repository secrets, force <code>network: none</code>, block cache writes (falling back to read-only protected caches), and block OCI/Pages/Release publishing. That kills <code>pull_request_target</code> and shared-cache poisoning out of the box.</li>
           <li><strong>Repo-scoped MCP (<code>/:owner/:repo/mcp</code>) + OAuth 2.1 PKCE:</strong> Rather than relying solely on account-wide PATs, Enki exposes repo-scoped Streamable HTTP MCP endpoints with <code>?toolsets=dev</code> schema filtering.</li>
           <li><strong>Zero-bloat sovereign ops:</strong> Embedded Barrel DocDB, bare Git repos, built-in OCI registry, Pages, 2-site active-active replication, Ed25519 key-pinned P2P mirroring, and ForgeFed—zero Postgres, zero Redis, zero hyperscaler lock-in.</li>
-          <li><strong>Strong baseline hygiene:</strong> Passkeys, TOTP 2FA, SSHSIG/GPG verified commits, invite-only defaults, instant JWT revocation, replicated audit logs, and a webhook-first GitHub bridge for gradual migration.</li>
+          <li><strong>Strong baseline hygiene:</strong> Passkeys, TOTP 2FA, SSHSIG/GPG verified commits, invite-only defaults, immediate online JWT revocation (bounded by token TTL/cache if a remote runner is partitioned), replicated audit logs, and a webhook-first GitHub bridge for gradual migration.</li>
         </ol>
       </section>
 
       <section id="gaps">
-        <h2><span class="sec-num">03</span>Five Security &amp; Workspace Gaps Where Our Model Goes Further</h2>
-        <p>Evaluating Enki Forge against the real-world threat model in <a href="../supply-chain-and-ci.html">Deep Dive 02</a>—especially the 2026 1Password RCA, Vite <code>CVE-2026-140097</code>, and multi-agent SOX governance—reveals five structural places where a Workspace-Native Forge still goes decisively further:</p>
+        <h2><span class="sec-num">03</span>Design Goals vs. Documented Behavior Today: Five Key Differences</h2>
+        <p>Comparing a <em>shipped</em> self-hosted product against our <em>design-phase specification</em> requires explicit framing: Enki Forge ships working code today optimized for a sovereign single-tenant server, whereas our <a href="../supply-chain-and-ci.html">monograph design targets</a> optimize for multi-team enterprise governance and interactive agent workspaces. Against the threat model in Deep Dive 02, five structural differences stand out:</p>
 
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Gap</th>
-                <th>Enki Forge Today</th>
-                <th>Workspace-Native Forge Model</th>
+                <th>Dimension</th>
+                <th>Enki Forge (Documented Behavior, Dec 2026)</th>
+                <th>Workspace-Native Forge (Design Goals)</th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <td><strong>1. Compromised internal writer</strong></td>
-                <td>Strict untrusted sandbox targets <em>external forks &amp; non-writers</em>; internal writer branches and <code>docker: true</code> jobs (<code>network: egress</code>) still face the ambient repo-secret risk</td>
-                <td><span class="badge badge-yes">Zero Ambient Secrets</span> No build VM—internal or external—ever holds raw secrets; calls pass through external operation-scoped proxies (<code>iron-proxy</code> / Infisical) and releases require independent M-of-N approval</td>
+                <td>Strict untrusted sandbox targets <em>external forks &amp; non-writers</em>; internal writer branches and <code>docker: true</code> jobs (<code>network: egress</code>) still face ambient repo-secret exposure</td>
+                <td><span class="badge badge-yes">Zero Ambient Secrets</span> No build VM—internal or external—ever holds raw secrets; calls pass through external operation-scoped proxies (<code>iron-proxy</code> / Infisical) and releases require independent human approval (optional M-of-N enterprise tier)</td>
               </tr>
               <tr>
                 <td><strong>2. MCP tool surface &amp; delegation</strong></td>
                 <td>188 MCP tools over user-bound OAuth 2.1 PKCE (filtered via <code>?toolsets=</code>)</td>
-                <td><span class="badge badge-yes">4-Principal PoP</span> Narrow deterministic task tools + four-principal SOX separation (<em>Policy Owner &rarr; Initiator &rarr; Workload &rarr; Approver</em>), hardware PoP/DPoP, and offline-attenuable Biscuit/UCAN grants</td>
+                <td><span class="badge badge-yes">4-Principal PoP</span> Narrow deterministic task tools + four-principal separation (<em>Policy Owner &rarr; Initiator &rarr; Workload &rarr; Approver</em>), hardware PoP/DPoP, and offline-attenuable Biscuit/UCAN grants</td>
               </tr>
               <tr>
                 <td><strong>3. Batch CI vs. live forkable workspaces</strong></td>
                 <td>Batch <code>.enki/ci.yml</code> DAG pipelines over bare Git repos</td>
-                <td><span class="badge badge-yes">Warm CoW + Previews</span> Pre-warmed interactive CoW agent MicroVMs, one-click <em>“Fork Failed Workspace”</em> under a reviewer’s own permissions, durable PTYs (<code>rexweb</code>/Rex), and separate read-only preview VMs</td>
+                <td><span class="badge badge-yes">Warm CoW + Safe Forks</span> Pre-warmed interactive CoW agent MicroVMs, zero-authority-default disk forks for reviewers (with separate clean-environment elevation), durable PTYs (<code>rexweb</code>/Rex), and separate read-only preview VMs</td>
               </tr>
               <tr>
-                <td><strong>4. Legacy SSH &amp; static deploy tokens</strong></td>
-                <td>Still exposes Git SSH and static Deploy Tokens (<code>efdt_</code>) alongside OAuth/JWT</td>
-                <td><span class="badge badge-yes">Federated PoP</span> Short-lived, workload-bound OIDC/Biscuit assertions and canonical BLAKE3 tested-tree receipts replacing static tokens and persistent SSH</td>
+                <td><strong>4. SSH-as-primary &amp; static deploy tokens</strong></td>
+                <td>Git SSH as a primary transport plus long-lived static Deploy Tokens (<code>efdt_</code>) alongside OAuth/JWT</td>
+                <td><span class="badge badge-yes">Federated PoP Default</span> Optional SSH compatibility only; defaults to short-lived, workload-bound OIDC/Biscuit assertions and externally attested BLAKE3 tested-tree receipts</td>
               </tr>
               <tr>
-                <td><strong>5. Enterprise secret separation</strong></td>
-                <td>Git, CI, OCI registry, Pages, and repo secrets live inside one BEAM trust domain</td>
-                <td><span class="badge badge-yes">Secret-Free Forge</span> Forge stays a Capability CA; production, cloud, and LLM secrets remain outside in dedicated enterprise vaults &amp; verifiers (Infisical, NixCI, AWS, Stripe/OpenRouter)</td>
+                <td><strong>5. Trust-boundary assumption (sovereign vs. separated)</strong></td>
+                <td>Single-tenant sovereign design: Git, CI, OCI registry, Pages, and repo secrets intentionally live in one BEAM trust domain</td>
+                <td><span class="badge badge-yes">No Customer Prod Secrets</span> Enterprise separation of duties: control plane holds only its own Tier-0 signing keys (and minimal Phase 1 GitHub App key) while customer production, cloud, and LLM secrets stay in external vaults &amp; verifiers (Infisical, NixCI, AWS, proposed Stripe/OpenRouter rails)</td>
               </tr>
             </tbody>
           </table>
@@ -135,7 +135,7 @@
         <h2><span class="sec-num">04</span>Bottom Line</h2>
         <div class="callout teal">
           <span class="callout-label">Assessment</span>
-          <p><strong>Enki Forge is serious, craft-driven engineering</strong>—one of the strongest open-source validations that default air-gapped MicroVM CI, outbound-HTTPS BYO runners, and sovereign zero-bloat ops can ship cleanly together. Where our Workspace-Native Forge moves past it is the jump from <em>sovereign batch-CI Git forge</em> to <strong>interactive forkable CoW workspaces, compromised-internal-writer defense (external boundary proxies + M-of-N release quorums), and four-principal hardware-PoP delegation</strong>.</p>
+          <p><strong>Enki Forge is serious, craft-driven shipped engineering</strong>—one of the strongest open-source validations that default-offline (<code>network: none</code>) MicroVM CI, outbound-HTTPS BYO runners, and sovereign zero-bloat ops can ship cleanly together. Where our design-phase Workspace-Native Forge targets a different operating point is the jump from <em>sovereign batch-CI Git forge</em> to <strong>interactive forkable CoW workspaces (with safe zero-authority reviewer forks), compromised-internal-writer defense, and four-principal hardware-PoP delegation</strong>.</p>
         </div>
       </section>
 

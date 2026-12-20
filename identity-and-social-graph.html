@@ -81,7 +81,7 @@
 
         <div class="callout">
           <span class="callout-label">The Missing Third Primitive</span>
-          <p>None of those incumbents natively issue <strong>human-rooted, task-scoped delegation</strong>: a short-lived cryptographic chain binding <em>Accountable Human</em> (Alice) &rarr; <em>Specific Work Object</em> (<code>acme/payments</code> PR #412) &rarr; <em>Bounded Constraints</em> (write to this branch only, read-only staging DB, 20-minute TTL) &rarr; <em>Disposable Software</em> (Agent fork #37 of 1,000). Google/Okta doesn’t know PR #412; Tailscale only knows the host; Infisical only knows the secret being requested.</p>
+          <p>Newer incumbent features narrow pieces of this gap—<strong>WorkOS Agent Auth</strong> issues scoped, short-lived delegated agent tokens, and <strong>GitHub Actions OIDC</strong> already emits <code>actor</code>, <code>environment</code>, and <code>job_workflow_ref</code> claims. What remains missing across those separate stacks is a unified, sender-constrained delegation chain binding <em>Accountable Human</em> (Alice) &rarr; <em>Specific Work Object &amp; Tested Tree</em> (<code>acme/payments</code> PR #412, BLAKE3 digest) &rarr; <em>Bounded Execution Lease</em> (branch-scoped write, 20-minute TTL, partitioned budget) &rarr; <em>Disposable Workload</em> (Agent fork #37 of 1,000) &rarr; <em>Independent Approver</em>. Google/Okta and WorkOS do not own the workspace or tested tree; Tailscale only sees the host; Infisical only sees the secret request.</p>
         </div>
 
         <p>In fact, “identity” inside a next-generation execution platform spans <strong>three distinct layers</strong> that must work together without blurring into one another: <strong>(1) Transport Identity</strong> (QUIC/mTLS keys on the wire), <strong>(2) Hard Authorization &amp; Delegation</strong> (bounded, four-principal permissions supporting SOX change control), and <strong>(3) Organizational &amp; Path Context</strong> (explicit roles plus strictly advisory, ephemeral reviewer context for multiplayer coordination and triage).</p>
@@ -102,7 +102,7 @@
               <tr>
                 <td><strong>Privilege laundering at the glue layer</strong></td>
                 <td>Bridged via static PATs, shared <code>ci-runner</code> keys, webhook secrets, or coarse workflow-scoped OIDC bearer JWTs</td>
-                <td><span class="badge badge-yes">Unified PoP</span> One Capability CA mints task-scoped, Proof-of-Possession child keys per workspace—zero glue tokens or identity collapse</td>
+                <td><span class="badge badge-yes">Unified PoP</span> One Capability CA mints task-scoped, Proof-of-Possession child keys per workspace—eliminating static PATs and shared runner glue tokens within the Execution Authority boundary</td>
               </tr>
               <tr>
                 <td><strong>Split-brain revocation &amp; zombie sessions</strong></td>
@@ -112,23 +112,33 @@
               <tr>
                 <td><strong>Broken SOX auditability</strong></td>
                 <td>System A logs who approved a PR; System B logs only that a webhook triggered <code>sandbox-89</code></td>
-                <td><span class="badge badge-yes">4-Principal Chain</span> One unbroken cryptographic receipt binds Policy Owner, Initiating Human, Executing Workload, and Independent Approver</td>
+                <td><span class="badge badge-yes">Linked Evidence</span> Linked, externally signed lifecycle receipts bind Policy Owner, Initiating Human, Executing Workload, and Independent Approver</td>
               </tr>
               <tr>
                 <td><strong>Unsafe or dead debugging handoffs</strong></td>
                 <td>Code host shows dead text logs while the failing sandbox is torn down or locked inside the agent’s credential context</td>
-                <td><span class="badge badge-yes">Safe Fork</span> <em>“Fork Failed Workspace”</em> clones the CoW snapshot + <code>jj</code> state into a fresh MicroVM under the <em>reviewer’s</em> own PoP capability—zero credential bleed</td>
+                <td><span class="badge badge-yes">Safe Fork</span> <em>“Fork Failed Workspace”</em> clones disk-only state into a fresh MicroVM with <strong>zero write, secret, or proxy authority by default</strong>—blocking both agent-key bleed and poisoned-workspace hijacking; any consequential elevation runs as a separate, human-approved request in a clean environment against an externally computed digest</td>
               </tr>
               <tr>
                 <td><strong>Weak tested-tree provenance</strong></td>
                 <td>External CI posts an advisory webhook check while the code host merges a mutable ref or tag (<code>@v4</code>)</td>
-                <td><span class="badge badge-yes">BLAKE3 Binding</span> Offline MicroVM signs the exact 256-bit BLAKE3 tree root (bridged on stock Git via <a href="./supply-chain-and-ci.html#git-bolt"><code>git-bolt</code></a>-style overlays in Phase 1) verified at merge/release gates</td>
+                <td><span class="badge badge-yes">External BLAKE3</span> An external host/verifier outside the untrusted guest attests the exact 256-bit BLAKE3 tree root (weighted by host trust tier—proving host observation, not untrusted guest test honesty; bridged on stock Git via <a href="./supply-chain-and-ci.html#git-bolt"><code>git-bolt</code></a>-style overlays in Phase 1) verified at merge/release gates</td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <p><strong>What stays intentionally separate:</strong> Unifying code and workspace authorization does <em>not</em> mean collapsing everything into one monolithic super-vault. Two boundaries stay deliberately distinct: (1) <strong>Enterprise secrets, commercial spend, and production IAM</strong> remain in dedicated vaults and downstream verifiers—the unified forge acts as a stronger upstream four-principal OIDC/Biscuit issuer for Infisical (<em>Agent Vault</em>), Paradigm’s <code>iron-proxy</code>, <a href="./supply-chain-and-ci.html#nixci-wif">NixCI / <code>nixbuild.net</code></a>, AWS IAM, and multi-model inference/spend rails (such as Stripe + OpenRouter); and (2) <strong>Hard authorization vs. advisory org context</strong> remain strictly separated so social or role cues inform triage and bot negotiation without ever silently granting merge or release privileges. And via the Phase 1 Execution Authority model (<a href="./scale-and-skeptics.html#two-vendor-seams">see the four two-vendor seams &rarr;</a>), teams get this unified execution and outbound federation layer attached directly to GitHub or GitLab before ever migrating repositories.</p>
+        <div class="callout amber" id="phase1-bounds">
+          <span class="callout-label">What Phase 1 Can and Cannot Enforce (Attached to GitHub / GitLab)</span>
+          <p><strong>Honest scope boundary:</strong> While Phase 1 operates attached to GitHub or GitLab, <strong>GitHub retains ref ownership and repository admin bypass</strong>—so Phase 1 <em>narrows and records</em> the split between code host and execution rather than eliminating it.</p>
+          <ul>
+            <li><strong>Phase 1 enforces directly:</strong> Disposable MicroVM isolation; external egress/API proxy mediation (no customer production secrets inside guests); sender-constrained workspace leases; atomic budget reservation partitioned across child forks; zero-authority-default reviewer forks; and linked, externally signed lifecycle evidence.</li>
+            <li><strong>Requires GitHub Rulesets or third-party verifier adoption:</strong> Blocking unattested merges on protected refs (via required status checks / rulesets) and verifying our four-principal OIDC/Biscuit claims inside downstream vaults, cloud IAM, or build caches (Infisical, AWS, NixCI).</li>
+            <li><strong>Outside Phase 1’s boundary:</strong> GitHub org/repo admin bypass overrides; compromise of the customer’s upstream SSO IdP; and provider-side data retention after prompts cross an approved LLM inference endpoint.</li>
+          </ul>
+        </div>
+
+        <p><strong>What stays intentionally separate:</strong> Unifying code and workspace authorization does <em>not</em> mean collapsing everything into one monolithic super-vault. Two boundaries stay deliberately distinct: (1) <strong>Enterprise secrets, commercial spend, and production IAM</strong> remain in dedicated vaults and downstream verifiers—the Execution Authority acts as a stronger upstream four-principal OIDC/Biscuit issuer for Infisical (<em>Agent Vault</em>), Paradigm’s <code>iron-proxy</code>, <a href="./supply-chain-and-ci.html#nixci-wif">NixCI / <code>nixbuild.net</code></a>, AWS IAM, and proposed multi-model inference/spend rails (such as Stripe’s announced OpenRouter acquisition); and (2) <strong>Hard authorization vs. advisory org context</strong> remain strictly separated so social or role cues inform triage and bot negotiation without ever silently granting merge or release privileges. Systems and data-movement seams between two separate vendors are covered in <a href="./scale-and-skeptics.html#two-vendor-seams">Deep Dive 03 &rarr;</a>.</p>
       </section>
 
       <section id="hostetler">
@@ -198,15 +208,16 @@
           </div>
         </aside>
 
-        <p>A Post-SSH Forge turns that principle into a <strong>four-principal authorization model</strong> rather than collapsing every action onto one engineer’s live key (which would break both SOX separation of duties—if Alice approves her own agent’s PR—and scheduled automation when an employee leaves):</p>
+        <p>A Workspace-Native Forge turns that principle into a <strong>four-principal authorization model</strong> rather than collapsing every action onto one engineer’s live key (which would break both SOX separation of duties—if Alice approves her own agent’s PR—and scheduled automation when an employee leaves):</p>
         <pre><code>Policy Owner (team/role with succession)
   &rarr; Initiating Principal (human, scheduler, or event)
     &rarr; Executing Workload (1..N ephemeral PoP-bound agent keys; never approves its own output)
-      &rarr; Approving Principal (independent reviewer per repo policy)</code></pre>
-        <p>Forking an agent 1,000 times before lunch creates zero org-chart bloat, zero <code>authorized_keys</code> churn, and zero VPN node sprawl. Concrete implementations—such as <strong>Biscuit</strong> tokens (with explicit third-party blocks or UCAN-style audience chains for offline child re-delegation, since Biscuit checks accumulate), or <strong>SPIFFE + OIDC Token Exchange (RFC 8693)</strong>—keep this delegation layer independent of any single network transport (<a href="./scale-and-skeptics.html#iroh-essential">see Deep Dive 03 &rarr;</a>). Note that this model <em>supports</em> SOX change-control evidence rather than claiming turnkey compliance on its own.</p>
+      &rarr; Approving Principal (independent reviewer per repo policy; M-of-N enterprise tier optional)</code></pre>
+        <p>Forking an agent 1,000 times before lunch creates zero org-chart bloat, zero <code>authorized_keys</code> churn, and zero VPN node sprawl. To prevent runaway spend or rate-limit multiplication across forks, child capability budgets are designed to be <strong>atomically reserved and partitioned at fork time</strong> rather than copied. Concrete implementations—such as <strong>Biscuit</strong> tokens (with explicit third-party blocks or UCAN-style audience chains for offline child re-delegation, since Biscuit checks accumulate), or <strong>SPIFFE + OIDC Token Exchange (RFC 8693)</strong>—keep this delegation layer independent of any single network transport (<a href="./scale-and-skeptics.html#iroh-essential">see Deep Dive 03 &rarr;</a>). Note that this model <em>supports</em> SOX change-control evidence rather than claiming turnkey compliance on its own.</p>
+        <p><strong>Quorum Tiers &amp; Solo-Mode Honesty:</strong> Mandatory independent human approval (“no self-approval”) is the universal Category A baseline; regulated enterprises can layer a configurable <strong>M-of-N release quorum</strong> tier on top without pricing out small teams. Conversely, a solo operator running a <code>1-of-1</code> policy does <em>not</em> satisfy the independent-approval invariant—that mode explicitly <strong>suspends</strong> independent approval and records the degraded exception directly in the signed lifecycle receipt so downstream verifiers can see it.</p>
 
         <h3>Bounded Revocation &amp; Disconnected Semantics</h3>
-        <p>Offline-verifiable delegation and instantaneous global revocation cannot both hold during a network partition: a disconnected host cannot learn of a revocation until it reconnects. Effective revocation latency is therefore explicitly bounded by <strong>token TTL + maximum policy staleness</strong>, with active termination of open QUIC streams on expiry and distinct disconnected rules:</p>
+        <p>Offline-verifiable delegation and instantaneous global revocation cannot both hold during a network partition: online authorization checks enforce revocation immediately, whereas already-issued short-lived capabilities remain usable on a disconnected host until expiry. Maximum residual exposure is therefore explicitly bounded by <strong>token TTL + maximum policy staleness</strong>, with active termination of open QUIC streams on expiry and fail-closed disconnected rules:</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -245,21 +256,21 @@
       <section id="infisical">
         <h2><span class="sec-num">Part 3</span>Where Enterprise Secrets Vaults &amp; SSH CAs (Like Infisical) Fit</h2>
         <p>Platforms such as <strong>Infisical</strong> (alongside HashiCorp Vault, Smallstep, and Teleport) already eliminate static SSH keys using short-lived SSH certificates, manage <em>Machine Identities</em>, and proxy external credentials to AI workloads via components like Infisical’s <em>Agent Vault</em>.</p>
-        <p><strong>A Post-SSH Forge displaces Infisical’s SSH CA for developer workspaces, but does <em>not</em> displace Infisical as an enterprise secrets vault.</strong> Holding production Stripe keys, live database passwords, and cloud root IAM secrets inside a code host would violate separation of duties. Instead, the two systems compose cleanly:</p>
+        <p><strong>A Workspace-Native Forge displaces Infisical’s SSH CA for developer workspaces, but does <em>not</em> displace Infisical as an enterprise secrets vault.</strong> Holding production Stripe keys, live database passwords, and cloud root IAM secrets inside a code host would violate separation of duties. Instead, the two systems compose cleanly (note that the Execution Authority still holds its own Tier-0 signing keys and, in Phase 1, a minimal-scope GitHub App private key; <a href="./supply-chain-and-ci.html#threat-matrix">see Threat Matrix &rarr;</a>):</p>
 
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
                 <th>Concern</th>
-                <th>Post-SSH Forge (Capability CA)</th>
+                <th>Workspace-Native Forge (Capability CA)</th>
                 <th>Infisical / Enterprise Vault</th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <td><strong>Repos, <code>jj</code> trees, Btrfs sandboxes, Rex panes, BYO hosts</strong></td>
-                <td><span class="badge badge-yes">Owned</span> Scoped Iroh capability certs (<strong>displaces SSH CA here</strong>)</td>
+                <td><span class="badge badge-yes">Owned</span> Scoped capability certs (<strong>displaces SSH CA here</strong>)</td>
                 <td><span class="badge badge-no">Not needed</span></td>
               </tr>
               <tr>
@@ -269,7 +280,7 @@
               </tr>
               <tr>
                 <td><strong>Production &amp; third-party secrets</strong> (DBs, cloud IAM, SaaS)</td>
-                <td><span class="badge badge-no">Never stored</span> Kept out of forge &amp; build MicroVMs</td>
+                <td><span class="badge badge-no">No customer storage</span> Stores no customer production secrets; brokered creds never persist in authority or guest VMs</td>
                 <td><span class="badge badge-yes">Owned</span> Master vault, rotation, compliance</td>
               </tr>
               <tr>
@@ -340,7 +351,6 @@
         <pre><code>{
   "delegated_by": "ian@acme.com",
   "declared_roles": ["Head of Product", "CODEOWNER:billing/spec"],
-  "recent_path_context": { "billing/": "14 merged PRs (last 90d)" },
   "delegation_scope": "advisory-negotiation (cannot approve merge)"
 }</code></pre>
 
@@ -358,7 +368,7 @@
 
         <div class="callout amber">
           <span class="callout-label">Non-Negotiable Architectural Guardrail</span>
-          <p><strong>Hard permissions and advisory context must never blur.</strong> Merging to <code>main</code>, minting release signatures, and accessing secrets must remain <strong>explicit, deterministic, and policy-governed</strong>. Advisory context hints—and even queue placement, which is itself a consequential allocation decision—must remain transparent, contestable, and never override explicit policy or satisfy independent approval requirements.</p>
+          <p><strong>Hard permissions and advisory context must never blur.</strong> Merging to <code>main</code>, minting release signatures, and accessing secrets must remain <strong>explicit, deterministic, and policy-governed</strong>. Advisory context hints, historical transcripts, and MCP-served session data can <strong>never grant, widen, or satisfy authorization</strong> regardless of model behavior (supported by ACL scoping and best-effort redaction), and queue placement must remain transparent and contestable.</p>
         </div>
 
         <p><strong>Complementary privacy mode—blinded peer review (the <em>Ehiko</em> pattern):</strong> Privacy-focused cryptographic forges like <strong>Ehiko</strong> (<code>@akim_kern</code>) use zero-knowledge teammate proofs so a code review proves <em>“an authorized teammate who is not the author reviewed this”</em> without revealing seniority. That pairs naturally with declared roles and admission quotas: explicit ownership governs <em>triage queues, delegation policy, and bot negotiation</em>, while teams can optionally enable blinded proofs during <em>technical code review</em> so junior engineers can critique a Staff Engineer’s diff purely on merit without political pressure.</p>
@@ -385,30 +395,30 @@
             <thead>
               <tr>
                 <th>Dimension</th>
-                <th>Radicle (<code>radicle.xyz</code>)</th>
-                <th>Post-SSH Forge</th>
+                <th>Radicle (<code>radicle.xyz</code>, as of Dec 2026)</th>
+                <th>Workspace-Native Forge (Design Target)</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td><strong>Social &amp; authority graph</strong></td>
+                <td><strong>Org &amp; ownership context</strong></td>
                 <td>Per-repo static delegate lists; fragmented seed nodes prevent org-wide ownership graphs or cross-repo discovery</td>
-                <td><span class="badge badge-yes">Org-Aware Graph</span> Declared org chart, <code>CODEOWNERS</code>, admission quotas &amp; optional Phase 3 path hints</td>
+                <td><span class="badge badge-yes">Org-Aware</span> Declared org chart, <code>CODEOWNERS</code>, admission quotas &amp; optional Phase 3 path hints</td>
               </tr>
               <tr>
                 <td><strong>VCS &amp; workspaces</strong></td>
                 <td>Classic Git packfiles &amp; cold checkouts; CI bolted on externally via node event daemons</td>
-                <td><span class="badge badge-yes">Live Fabric</span> <code>jj</code> + warm Btrfs CoW + offline MicroVMs</td>
+                <td><span class="badge badge-yes">Live Fabric</span> <code>jj</code> + warm Btrfs CoW + egress-restricted MicroVMs</td>
               </tr>
               <tr>
                 <td><strong>Agent execution &amp; sessions</strong></td>
                 <td>Passive archive; no persistent terminal or sandbox state</td>
-                <td><span class="badge badge-yes">Native</span> Rex PTYs (<code>OSC 7501</code>) + forkable live checkpoints</td>
+                <td><span class="badge badge-yes">Native</span> Reconnectable PTYs + forkable live checkpoints</td>
               </tr>
               <tr>
                 <td><strong>Delegated governance</strong></td>
                 <td>Static human repo maintainers; no SSO, SOX audit, or ephemeral agent attenuation</td>
-                <td><span class="badge badge-yes">SOX-Ready</span> SSO + Biscuit/PoP delegation chains + Infisical bridge</td>
+                <td><span class="badge badge-yes">Supports SOX</span> SSO + Biscuit/PoP delegation chains + Infisical bridge</td>
               </tr>
             </tbody>
           </table>

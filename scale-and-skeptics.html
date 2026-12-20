@@ -96,7 +96,7 @@
         <p><strong>Does Iroh solve the problem that forced Anthropic to build Scion?</strong> Partially—and combined with <code>jj</code>’s pluggable storage backend and Btrfs CoW, it sketches an open-source “Scion for everyone else”:</p>
         <ul>
           <li><strong>What Iroh solves (regional &amp; peer object caching):</strong> Git’s chatty packfile negotiations collapse when millions of runners fetch overlapping slices of a huge repo. Content-addressed BLAKE3 <code>iroh-blobs</code> acts like decentralized regional object caching—peers pull only missing tree and blob hashes from nearby LAN hosts, warm cache nodes, or edge relays.</li>
-          <li><strong>What Btrfs CoW solves (the 25M-checkouts tax):</strong> Maintaining a read-only warm baseline subvolume turns every new agent sandbox or CI checkout into a millisecond <code>btrfs subvolume snapshot</code> (or <code>cp --reflink=always</code>) with dependencies and build artifacts already materialized.</li>
+          <li><strong>What Btrfs CoW solves (the 25M-checkouts tax):</strong> Maintaining a read-only warm baseline subvolume turns every new agent sandbox or CI checkout into a fast CoW clone (<code>btrfs subvolume snapshot</code> or <code>cp --reflink=always</code>) with dependencies and build artifacts already materialized—targeting p95 &lt;5&nbsp;s end-to-end including MicroVM boot and mount.</li>
           <li><strong>What Jujutsu (<code>jj</code>) solves (agent-proof history &amp; pluggable storage):</strong> Beyond automatic snapshots, immutable Change IDs, an undoable operation log, and first-class conflict commits, <code>jj</code> was built from day one with a <strong>pluggable storage backend</strong> (used at Google atop Piper). A forge can keep Git compatibility for ordinary repositories while swapping in an <code>iroh-blobs</code>-backed content-addressed store for massive monorepos.</li>
           <li><strong>What Iroh alone does <em>not</em> solve:</strong> Iroh is a networking and blob-sync layer, not a virtual filesystem or merge scheduler. Reaching Anthropic’s 30,000-merges/day extreme still requires <strong>on-demand virtualized checkouts</strong> (FUSE/EdenFS-style materialization atop <code>jj</code> + <code>iroh-blobs</code>) and <strong>server-side speculative merge queues</strong> on the forge.</li>
         </ul>
@@ -114,7 +114,7 @@
             <tbody>
               <tr>
                 <td><strong>Workspace provisioning speed</strong></td>
-                <td>CoW clone (reflinked raw disk image for Firecracker, or Btrfs subvolume + <code>virtio-fs</code> for Cloud Hypervisor) shares data extents with minimal metadata writes; snapshot creation is milliseconds, while total time-to-usable-shell (MicroVM boot + mount) targets p95 &lt;5&nbsp;s</td>
+                <td>CoW clone (reflinked raw disk image for Firecracker, or Btrfs subvolume + <code>virtio-fs</code> for Cloud Hypervisor) shares data extents with minimal metadata writes; total time-to-usable-shell (snapshot + MicroVM boot + mount) targets p95 &lt;5&nbsp;s</td>
                 <td><span class="badge badge-yes">Strong on warm hosts</span> Includes precompiled caches; requires KVM (absent on macOS &amp; some nested clouds) and careful Btrfs qgroup hygiene</td>
               </tr>
               <tr>
@@ -155,7 +155,7 @@
               <tr>
                 <th>Layer</th>
                 <th><code>clove.fast</code> (Local APFS / Reflink)</th>
-                <th>Post-SSH Forge</th>
+                <th>Workspace-Native Forge (Design Target)</th>
               </tr>
             </thead>
             <tbody>
@@ -172,28 +172,28 @@
               <tr>
                 <td><strong>3. Supply-chain &amp; MicroVM isolation</strong></td>
                 <td><span class="badge badge-no">No</span> Runs as your Mac user with open internet &amp; keychain</td>
-                <td><span class="badge badge-yes">Yes</span> Offline Linux MicroVMs + externalized secrets</td>
+                <td><span class="badge badge-yes">Yes</span> Egress-restricted Linux MicroVMs + externalized secrets</td>
               </tr>
               <tr>
                 <td><strong>4. Multi-device durable terminals</strong></td>
                 <td><span class="badge badge-no">No</span> Local machine only</td>
-                <td><span class="badge badge-yes">Yes</span> Rex server-owned PTYs (Mac &harr; iPhone)</td>
+                <td><span class="badge badge-yes">Yes</span> Reconnectable server-owned PTYs (Mac &harr; iPhone)</td>
               </tr>
               <tr>
                 <td><strong>5. BYO-compute &amp; P2P blob sync</strong></td>
                 <td><span class="badge badge-no">No</span> Single laptop</td>
-                <td><span class="badge badge-yes">Yes</span> Iroh QUIC across home boxes &amp; cloud GPUs</td>
+                <td><span class="badge badge-yes">Yes</span> Pluggable HTTPS / Iroh QUIC across home boxes &amp; cloud GPUs</td>
               </tr>
               <tr>
                 <td><strong>6. Human-delegated governance</strong></td>
                 <td><span class="badge badge-no">No</span></td>
-                <td><span class="badge badge-yes">Yes</span> SOX delegation chains &amp; authority graph</td>
+                <td><span class="badge badge-yes">Yes</span> Four-principal delegation chains &amp; declared org context</td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <p>What macOS lacks compared to Linux + Btrfs isn’t CoW cloning—it’s <strong>cheap kernel-level sandboxing</strong> (mountable CoW subvolumes + Firecracker MicroVMs + host eBPF egress blocking). In a Post-SSH Forge, a MacBook fits cleanly as a <strong>local editing peer</strong> using APFS <code>clonefile</code> + <code>jj</code> locally while dispatching untrusted builds and parallel agent swarms over Iroh + Rex to Linux Btrfs + MicroVM BYO-compute peers.</p>
+        <p>What macOS lacks compared to Linux + Btrfs isn’t CoW cloning—it’s <strong>cheap kernel-level sandboxing</strong> (mountable CoW subvolumes + Firecracker MicroVMs + host eBPF egress blocking). In a Workspace-Native Forge, a MacBook fits cleanly as a <strong>local editing peer</strong> using APFS <code>clonefile</code> + <code>jj</code> locally while dispatching untrusted builds and parallel agent swarms to Linux Btrfs + MicroVM BYO-compute peers.</p>
       </section>
 
       <section id="iroh-essential">
@@ -266,8 +266,8 @@
             <thead>
               <tr>
                 <th>Dimension</th>
-                <th>Entire (<code>@goentire</code>)</th>
-                <th>How the Post-SSH Forge Goes Beyond</th>
+                <th>Entire (<code>@goentire</code>, as of Dec 2026)</th>
+                <th>How the Workspace-Native Forge Differs (Design Target)</th>
               </tr>
             </thead>
             <tbody>
@@ -300,13 +300,13 @@
           </table>
         </div>
 
-        <h3 id="two-vendor-seams">Why Buying Both Services Separately Still Leaves Four Consequential Seams</h3>
+        <h3 id="two-vendor-seams">Systems &amp; Buying Guide: Four Operational Seams When Buying Two Separate Vendors</h3>
         <p>A fair, pragmatic objection follows immediately: <em>if Entire (or GitHub) owns code and agent intent, and Modal, Daytona, Buildkite, or Depot owns sandboxes and CI, why not just buy both and wire them together?</em></p>
-        <p>For many smaller teams without strict compliance demands or heavy parallel-agent concurrency, buying both <strong>is genuinely good enough today</strong>. The split becomes consequential once organizations hit enterprise governance, supply-chain containment, or high-concurrency walls—because separating the code host from the execution environment opens four structural seams:</p>
+        <p>For many smaller teams without strict compliance demands or heavy parallel-agent concurrency, buying both <strong>is genuinely good enough today</strong>. The split becomes costly once organizations hit compliance audits, failed-workspace debugging, or high-concurrency data movement:</p>
         <ol>
-          <li><strong>Split authority, revocation, and SOX audit glue:</strong> Permissions and leases live in two parallel authorization systems stitched together by webhooks and API tokens (<a href="./identity-and-social-graph.html#parallel-auth">analyzed in Deep Dive 01 &rarr;</a>). Enforcing four-principal separation of duties—or proving to an auditor that the code host, sandbox host, and secrets vault agreed on a bounded delegation at the exact moment an action occurred—falls back on brittle integration glue.</li>
-          <li><strong>Dead transcripts instead of one-click failed-workspace forks:</strong> When an agent’s PR fails a check, a standalone code host can display saved logs and prompt transcripts, while the remote sandbox is already torn down—or isolated behind a second vendor’s auth model with no native way for a reviewer to click once and fork the warm CoW workspace under their <em>own</em> human permissions.</li>
-          <li><strong>Weakened tested-tree provenance at the boundary:</strong> Ensuring that the exact tree merged to <code>main</code> matches the exact tree validated under recorded inputs and hermetic policy is straightforward when one authority signs both workspace state and merge admission—and fragile when external CI reports back an advisory status check over webhooks.</li>
+          <li><strong>Authorization &amp; revocation glue (canonical breakdown in Deep Dive 01):</strong> Splitting code-host policy from sandbox/secret leases forces webhook glue and split audit trails (<a href="./identity-and-social-graph.html#parallel-auth">see Deep Dive 01: Parallel Auth &amp; Phase 1 Boundaries &rarr;</a>).</li>
+          <li><strong>Dead transcripts instead of safe failed-workspace forks:</strong> When an agent’s PR fails a check, a standalone code host can display saved logs and prompt transcripts, while the remote sandbox is already torn down—or locked behind a second vendor’s auth model with no native way for a reviewer to click once and open a zero-authority-default disk fork before clean-environment elevation.</li>
+          <li><strong>Advisory status checks instead of externally attested tree provenance:</strong> Keeping tested-tree integrity honest is straightforward when an external verifier binds workspace digests directly to merge admission—and fragile when external CI posts an advisory webhook check against a mutable branch or tag.</li>
           <li><strong>Duplicated data movement under agent concurrency:</strong> Running dozens of parallel agent branches across a separate Git host and external runner fleet repeatedly fetches repositories, re-hydrates build caches, and shuttles artifacts across vendor boundaries instead of cloning a local pre-warmed CoW baseline backed by content-addressed blobs.</li>
         </ol>
 
@@ -379,12 +379,14 @@
 
         <h3>Formal Security &amp; Correctness Invariants (Category A)</h3>
         <ol>
-          <li><strong>Credential &amp; release isolation:</strong> Untrusted code can neither read nor <em>cause the use of</em> release, publish, or ref-write authority except through a policy-mediated request; release artifacts build from clean, hermetic inputs—never warm caches.</li>
-          <li><strong>Complete mediation:</strong> Every effect crossing the sandbox boundary (interactive panes, PTY streams, blob transfers, hooks, MCP calls) passes through an enforcement point outside the sandbox—enforced by the VM/host boundary, not by a terminal adapter or in-harness CLI sandbox (which Anthropic itself <a href="https://x.com/lydiahallie/status/2131464844360716666" target="_blank" rel="noopener">classifies as a safety net rather than a security boundary</a>).</li>
-          <li><strong>Bounded delegation &amp; revocation:</strong> Every delegation carries an explicit scope, TTL, and maximum staleness bound; live streams close actively on expiry; partitioned hosts cap local work by lease expiry and fail closed on new privileged sessions, external secrets, and merges.</li>
-          <li><strong>Four-principal separation &amp; automation succession:</strong> <em>Policy Owner</em>, <em>Initiating Principal</em>, <em>Executing Workload</em>, and <em>Approving Principal</em> are distinct roles (the workload—and, where SOX policy requires, its delegator—never satisfies independent approval), with team succession for durable automation.</li>
-          <li><strong>Tested-tree integrity:</strong> The tree admitted or merged matches the exact tree validated under recorded inputs and policy, or is retested after integration.</li>
-          <li><strong>Evidence integrity:</strong> Signed receipts are audit evidence (not runtime enforcement) weighted by the trust tier of the issuing host.</li>
+          <li><strong>Credential &amp; release isolation:</strong> Untrusted code can neither read nor <em>cause the use of</em> release, publish, or ref-write authority except through a policy-mediated request; the Execution Authority stores no customer production secrets (persistent custody remains in customer vaults, separate from the authority’s own Tier-0 signing keys); release artifacts build from clean, hermetic inputs—never warm caches.</li>
+          <li><strong>Complete mediation:</strong> Every effect crossing the sandbox boundary (interactive panes, PTY streams, blob transfers, hooks, MCP calls, and model-inference egress) passes through an enforcement point outside the sandbox—enforced by the VM/host boundary, not by a terminal adapter or in-harness CLI sandbox (which Anthropic itself <a href="https://x.com/lydiahallie/status/2131464844360716666" target="_blank" rel="noopener">classifies as a safety net rather than a security boundary</a>).</li>
+          <li><strong>Bounded delegation, atomic budgets &amp; revocation:</strong> Every delegation carries an explicit scope, TTL, maximum staleness bound, and <strong>atomically reserved child budget partitioned at fork time</strong> (never multiplied across forks); online checks enforce revocation immediately, live streams close actively on expiry, and partitioned hosts cap local work by lease expiry while failing closed on new privileged sessions, external secrets, and merges.</li>
+          <li><strong>Four-principal separation, enterprise quorum tiers &amp; solo-mode honesty:</strong> <em>Policy Owner</em>, <em>Initiating Principal</em>, <em>Executing Workload</em>, and <em>Approving Principal</em> are distinct roles (the workload—and, where SOX policy requires, its delegator—never satisfies independent approval), with team succession for durable automation. Configurable <strong>M-of-N release quorums</strong> layer above this baseline for regulated enterprises; conversely, a solo <code>1-of-1</code> policy explicitly <strong>suspends</strong> independent-approval guarantees and records that degraded status inside the signed lifecycle receipt visible to downstream verifiers.</li>
+          <li><strong>Tested-tree integrity:</strong> An external host/verifier outside the untrusted guest computes and attests the canonical tree digest; the tree admitted or merged matches the exact tree validated under recorded inputs and policy, or is retested after integration.</li>
+          <li><strong>Evidence integrity:</strong> Externally signed receipts are audit evidence (not runtime enforcement) weighted by the trust tier of the issuing host—proving what the host observed, not that an untrusted guest’s test results are honest.</li>
+          <li><strong>Safe workspace forking &amp; clean elevation:</strong> Reviewer forks attach disk-only state with <strong>zero write, secret, or proxy authority by default</strong>; “scrubbed” arbitrary disk state is never treated as equivalent to clean, and elevation never confers authority onto a tainted VM—consequential actions execute via a separate, human-approved capability request in a clean environment against an externally computed digest.</li>
+          <li><strong>Transcript &amp; MCP context integrity:</strong> Historical transcripts and live MCP-served session data are untrusted input that can <strong>never grant, widen, or satisfy authorization</strong> regardless of model behavior, supported by ACL scoping and best-effort redaction.</li>
         </ol>
 
         <h3>Four Engineering Sharp Edges</h3>

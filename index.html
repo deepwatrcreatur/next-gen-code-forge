@@ -36,7 +36,7 @@
       <ol>
         <li><a href="#s1">I. Why Old Tools Are Cracking</a></li>
         <li><a href="#s2">II. The Core Idea</a></li>
-        <li><a href="#s3">III. Six Practical Unlocks</a></li>
+        <li><a href="#s3">III. Four Practical Unlocks</a></li>
         <li><a href="#s4">IV. Starting Small: Three Phases</a></li>
         <li><a href="#s5">V. Non-Negotiables vs. Choices</a></li>
         <li><a href="#s6">VI. Explore Technical Deep Dives</a></li>
@@ -48,7 +48,7 @@
         <li><a href="./supply-chain-and-ci.html">02 · Security &amp; Supply Chain &rarr;</a></li>
         <li><a href="./scale-and-skeptics.html">03 · Protocols, Storage &amp; Scale &rarr;</a></li>
         <li><a href="./blog/index.html">Field Notes (Blog) &rarr;</a></li>
-        <li><a href="https://github.com/deepwatrcreatur/next-gen-code-forge/blob/main/docs/discussions/01-architecture-and-essential-vs-opinionated-review.md" target="_blank" rel="noopener">Multi-Agent Peer Review &rarr;</a></li>
+        <li><a href="https://github.com/deepwatrcreatur/next-gen-code-forge/blob/main/docs/discussions/02-site-and-field-notes-review.md" target="_blank" rel="noopener">Peer Review Archive (01 &amp; 02) &rarr;</a></li>
       </ul>
     </aside>
 
@@ -71,11 +71,16 @@
         </div>
       </header>
 
+      <div class="callout amber">
+        <span class="callout-label">Project Status &middot; Architecture Specification (Design Phase)</span>
+        <p><strong>Not yet shipped code:</strong> This site is an open engineering design monograph, not a launched commercial product. Comparisons against shipped platforms (GitHub, Replit, Enki Forge, WorkOS, Cloudflare, Entire) contrast our <em>design targets</em> against their documented behavior as of December 2026.</p>
+        <p><strong>Phase 1 boundary up front:</strong> Phase 1 attaches an <em>Execution Authority</em> to existing GitHub or GitLab repositories without requiring repo migration. While attached to GitHub, GitHub retains ref ownership and repository admin bypass—so Phase 1 <em>narrows and records</em> the split between code host and sandbox rather than eliminating it (<a href="./identity-and-social-graph.html#phase1-bounds">exact Phase 1 boundaries &rarr;</a>).</p>
+      </div>
+
       <div class="callout teal">
-        <span class="callout-label">In Plain English — The Essence</span>
+        <span class="callout-label">In Plain English — The Essence &amp; Four-Layer Map</span>
         <p><strong>The shift:</strong> Today’s platforms treat a code host as a dead file archive while bolting execution environments, VPNs, SSH servers, and saved credentials onto the outside. Even newer tools split in half: <em>forkable workspace</em> startups own sandboxes without owning the code host, while agent-native Git hosts like <strong>Entire</strong> own transcripts and reviews while outsourcing execution to external CI runners (Buildkite, Depot) and local laptops.</p>
-        <p><strong>The idea:</strong> Make a <em>running, isolated, human-accountable workspace</em> the primary unit. Code state, pre-warmed build caches, execution sandboxes, and short-lived permissions move together—so SSH, cold CI, and ambient secret leaks fade away as natural consequences.</p>
-        <p><strong>How it starts:</strong> Without asking anyone to abandon GitHub on Day 1. Phase 1 attaches to existing Git repositories to deliver safe, forkable agent workspaces; deeper VCS, transport, and hosting layers follow only as real bottlenecks justify them.</p>
+        <p><strong>The idea:</strong> Make a <em>running, isolated, human-accountable workspace</em> the primary unit inside a clean four-layer stack: <strong>(1) Human IdP &amp; Org Identity</strong> (Okta/Google), <strong>(2) Execution Authority &amp; Isolated Workspaces</strong> (this design), <strong>(3) Enterprise Secret Vaults &amp; Build Verifiers</strong> (Infisical, AWS IAM, NixCI), and <strong>(4) Model Inference &amp; Spend Rails</strong> (<a href="./blog/four-layer-agent-identity-map.html">read the 4-layer map &rarr;</a>). Code state, pre-warmed caches, sandboxes, and short-lived permissions move together—so SSH, cold CI, and ambient secret leaks fade away as natural consequences.</p>
       </div>
 
       <section id="s1">
@@ -96,7 +101,7 @@
         <p>Instead of bolting five unrelated tools around a passive file archive, this architecture brings three things into one clean contract:</p>
         <ol>
           <li><strong>Human-rooted, time-limited permissions:</strong> Humans—never anonymous machines or “AI employees on the org chart”—remain the unit of management. An engineer delegates a narrow, expiring permission for a specific task or pull request, so even 1,000 forked agents trace cleanly back to an accountable person and can never secretly publish releases or read production keys.</li>
-          <li><strong>Pre-warmed, disposable sandboxes:</strong> Rather than rebuilding everything from scratch for every run, each task clones a pre-warmed baseline in milliseconds into a locked-down virtual machine with no raw secrets inside and strict limits on outbound internet access. When the task ends, the sandbox is wiped clean.</li>
+          <li><strong>Pre-warmed, disposable sandboxes:</strong> Rather than rebuilding everything from scratch for every run, each task is designed to clone a pre-warmed snapshot (targeting seconds to a usable shell) into a locked-down virtual machine holding no raw customer production secrets and enforcing strict outbound network policy. When the task ends, the sandbox is wiped clean.</li>
           <li><strong>Modern, no-SSH connectivity:</strong> Instead of exposing SSH servers or wrestling with legacy VPNs, devices and compute servers connect over modern encrypted channels that survive Wi-Fi-to-cellular switches and enforce permissions per pull request—not per whole server.</li>
         </ol>
 
@@ -156,42 +161,30 @@
       </section>
 
       <section id="s3">
-        <h2><span class="sec-num">Section III</span>Six Practical Unlocks for Engineering Teams</h2>
+        <h2><span class="sec-num">Section III</span>Four Practical Unlocks for Engineering Teams</h2>
         <div class="capability-grid">
           <div class="cap-card">
-            <span class="cap-num">01 &middot; SPEED</span>
-            <h3>Seconds-Fast Warm Environments</h3>
-            <p>Instead of waiting minutes for fresh containers to reinstall dependencies, every new agent task or test run clones a pre-warmed baseline into a locked-down sandbox in seconds.</p>
+            <span class="cap-num">01 &middot; SPEED &amp; SAFE HANDOFFS</span>
+            <h3>Warm Workspaces &amp; Safe Reviewer Forks</h3>
+            <p>Each task is designed to clone a pre-warmed snapshot into a locked-down sandbox in seconds rather than waiting minutes for cold container rebuilds. When an agent’s PR fails a check, a reviewer would click once to open a disk-only fork with <strong>zero write or secret authority by default</strong>—reproducing the failure safely before any separate, clean-environment elevation.</p>
           </div>
 
           <div class="cap-card">
-            <span class="cap-num">02 &middot; REVIEW HANDOFFS</span>
-            <h3>“Fork Failed Workspace” for Reviewers</h3>
-            <p>When an AI agent’s PR fails a check, a human reviewer clicks once to open an identical copy of that workspace—under their own permissions, never inheriting the agent’s credentials—to reproduce and fix the bug immediately.</p>
-          </div>
-
-          <div class="cap-card">
-            <span class="cap-num">03 &middot; SECURITY</span>
+            <span class="cap-num">02 &middot; SECURITY</span>
             <h3>Containment Against Supply-Chain Worms</h3>
-            <p>Recent attacks stole saved tokens straight out of developer laptops and CI memory. Keeping raw publish and cloud keys outside the sandbox—and building releases from clean, isolated inputs—stops compromised dependencies from cascading across repos.</p>
+            <p>Recent attacks stole saved tokens straight out of developer laptops and CI memory. Keeping customer production and publishing keys outside the sandbox and control plane—mediating approved APIs via an external proxy and building releases from clean, isolated inputs—is designed to stop compromised dependencies from cascading across repos.</p>
           </div>
 
           <div class="cap-card">
-            <span class="cap-num">04 &middot; GOVERNANCE</span>
-            <h3>Clear Human Accountability (SOX-Ready)</h3>
-            <p>Every automated change records who owns the policy, who initiated the run, which disposable workload executed it, and which independent human approved it—so AI agents never approve their own work and compliance stays intact when employees leave.</p>
+            <span class="cap-num">03 &middot; GOVERNANCE</span>
+            <h3>Human Accountability (Supports SOX Evidence)</h3>
+            <p>Every automated change is designed to link who owns the policy, who initiated the run, which disposable workload executed it, and which independent human approved it—preventing AI self-approval, preserving automation when employees leave, and explicitly recording in the signed receipt whenever a solo <code>1-of-1</code> policy suspends independent approval.</p>
           </div>
 
           <div class="cap-card">
-            <span class="cap-num">05 &middot; COMPUTE FREEDOM</span>
-            <h3>Bring Your Own Hardware Without Lock-In</h3>
-            <p>Unlike cloud-only devboxes that lock your code and spend inside one vendor’s datacenter, organizations can safely run heavy agent fleets on their own servers, private clouds, or GPUs with zero open firewall ports.</p>
-          </div>
-
-          <div class="cap-card">
-            <span class="cap-num">06 &middot; REVIEW FOCUS</span>
-            <h3>Taming the AI Pull-Request Flood</h3>
-            <p>Combining explicit code ownership, submission quotas, automated test evaluations, and clear organizational roles helps maintainers and collaborating agents focus on high-signal work instead of drowning in low-effort AI spam.</p>
+            <span class="cap-num">04 &middot; COMPUTE &amp; REVIEW FOCUS</span>
+            <h3>BYO-Compute Freedom &amp; Signal-First Triage</h3>
+            <p>Organizations would run heavy agent fleets on their own servers, private clouds, or GPUs with zero open firewall ports—pairing explicit <code>CODEOWNERS</code>, admission quotas, and objective sandbox evaluations so maintainers focus on high-signal work instead of drowning in AI pull-request spam.</p>
           </div>
         </div>
       </section>
@@ -205,14 +198,16 @@
           <li><strong>Phase 3 — A Full Standalone Code Host (Conditional):</strong> Build a complete native forge <em>only if</em> Phases 1–2 prove that existing platforms’ APIs cannot support atomic security policies and execution-aware workflows. Succeeding as the trusted execution layer alongside GitHub is itself a strong outcome.</li>
         </ol>
 
+        <p><strong>Phase 1 Kill Criteria:</strong> If attaching an Execution Authority to GitHub fails to deliver measurably safer reviewer handoffs, tighter secret containment, and cleaner audit evidence than a well-configured incumbent stack (GitHub Rulesets + hardened cloud runners + Infisical/WorkOS) within a single regulated pilot, the architecture stops there—Phase 3 is never assumed.</p>
+
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Approach</th>
+                <th>Approach (as of Dec 2026)</th>
                 <th>Notable Example</th>
                 <th>Strength</th>
-                <th>How This Architecture Differs</th>
+                <th>How This Design Differs</th>
               </tr>
             </thead>
             <tbody>
@@ -220,7 +215,7 @@
                 <td><strong>Incumbent + Add-ons</strong></td>
                 <td>GitHub + cloud runners + secret vaults</td>
                 <td>Already approved by IT; huge ecosystem</td>
-                <td>Unifies one permission &amp; audit chain across code, sandbox, and secrets instead of stitching five tools</td>
+                <td>Designed to unify one delegation &amp; audit chain across code, sandbox, and secrets instead of stitching five tools</td>
               </tr>
               <tr>
                 <td><strong>Browser Cloud Garden</strong></td>
@@ -232,13 +227,13 @@
                 <td><strong>Agent-Aware Git Host</strong></td>
                 <td><strong>Entire</strong> (<code>@goentire</code>)</td>
                 <td>Captures AI transcripts (<em>Checkpoints</em>) &amp; automated review evals (<em>Trails</em>) in Git</td>
-                <td>Leaves execution to external CI (Buildkite, Depot) &amp; local machines; our model unifies live isolated sandboxes and four-principal security directly with code</td>
+                <td>Leaves execution to external CI (Buildkite, Depot) &amp; local machines; our design pairs isolated sandboxes and four-principal security directly with code</td>
               </tr>
               <tr>
                 <td><strong>Forkable Sandbox Platforms</strong></td>
                 <td>Modal, Daytona, E2B, Cloudflare Sandboxes</td>
-                <td>Fast, disposable cloud sandboxes, snapshots &amp; egress proxies for agents</td>
-                <td>Cloud-hosted without BYO-compute, VCS semantics, four-principal release governance, or an open code host</td>
+                <td>Fast, disposable cloud sandboxes, snapshots &amp; egress proxies (some offer self-hosted or customer-cloud runners)</td>
+                <td>Sandbox-first rather than forge-integrated: lacks native VCS semantics, four-principal release governance, and unified code-to-execution delegation</td>
               </tr>
               <tr>
                 <td><strong>Hyperscale Internal VCS</strong></td>
@@ -256,7 +251,7 @@
         <h2><span class="sec-num">Section V</span>What Must Hold True vs. What Is an Opinionated Choice</h2>
         <p>Several smart teams are tackling parts of this problem in parallel, and a well-configured stack built around existing platforms is a serious rival. To stay honest, this project separates <strong>non-negotiable guarantees</strong> (which <em>any</em> safe agent-era platform needs) from our <strong>replaceable implementation choices</strong>:</p>
         <ul>
-          <li><strong>Non-negotiable guarantees:</strong> Untrusted code can never grab or misuse publishing keys; every sandbox boundary is strictly enforced from the outside; expiring permissions have explicit time limits (no impossible claims of instant global cutoff when offline); independent humans—not agents—approve consequential changes; what gets merged is exactly what was tested; and release packages are built cleanly from verified inputs.</li>
+          <li><strong>Non-negotiable guarantees:</strong> Untrusted code can never grab or misuse publishing keys; every sandbox boundary is strictly enforced from the outside; historical transcripts and MCP context can never grant or satisfy authorization; expiring permissions have explicit time limits (no impossible claims of instant global cutoff when offline); independent humans—not agents—approve consequential changes (with any solo <code>1-of-1</code> suspension recorded in signed evidence); what gets merged is attested externally against what was tested; and release packages are built cleanly from verified inputs.</li>
           <li><strong>Replaceable design choices:</strong> Which specific networking library, terminal app, version-control tool, or virtual-machine engine powers each layer can evolve—or swap out entirely—without breaking those core guarantees.</li>
         </ul>
       </section>
@@ -288,7 +283,7 @@
 
         <div class="callout">
           <span class="callout-label">Open Peer Review Archive</span>
-          <p>Curious how this design was stress-tested? Read the complete two-round, five-model architecture deliberation (Codex CLI, Claude CLI, DeepSeek API, GitHub Copilot CLI, and Gemini), including every objection and preserved dissent: <a href="https://github.com/deepwatrcreatur/next-gen-code-forge/blob/main/docs/discussions/01-architecture-and-essential-vs-opinionated-review.md" target="_blank" rel="noopener">Discussion 01 on GitHub &rarr;</a></p>
+          <p>Curious how this design was stress-tested? Read our complete two-round, five-model architecture deliberations (Codex CLI, Claude CLI, DeepSeek API, GitHub Copilot CLI, and Gemini), including every critique, hardening upgrade, and preserved dissent: <a href="https://github.com/deepwatrcreatur/next-gen-code-forge/blob/main/docs/discussions/01-architecture-and-essential-vs-opinionated-review.md" target="_blank" rel="noopener">Discussion 01 (Core Architecture)</a> &middot; <a href="https://github.com/deepwatrcreatur/next-gen-code-forge/blob/main/docs/discussions/02-site-and-field-notes-review.md" target="_blank" rel="noopener">Discussion 02 (Full Site &amp; Field Notes) &rarr;</a></p>
         </div>
       </section>
 

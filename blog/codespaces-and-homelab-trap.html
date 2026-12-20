@@ -73,33 +73,33 @@
         <h2><span class="sec-num">01</span>Why GitHub Codespaces Missed the Agent Era</h2>
         <p>Every CTO evaluating a Workspace-Native Forge asks the obvious question first: <em>didn’t GitHub already solve this with Codespaces?</em> The short answer is no—because Codespaces bolted a metered Azure VS Code container <em>onto the side</em> of GitHub’s 2008 Git/CI model instead of making the isolated, accountable workspace the core security primitive:</p>
         <ol>
-          <li><strong>Human-paced devcontainers, not agent-scale CoW forks:</strong> Built around one persistent Azure VM + Docker devcontainer per human, Codespaces cold-starts in tens of seconds to minutes and cannot cheaply clone 30 parallel AI agent branches or power one-click <em>“Fork Failed Workspace”</em> handoffs from failing PRs.</li>
+          <li><strong>Human-paced devcontainers, not agent-scale CoW forks:</strong> Even with <em>Codespaces Prebuilds</em> (which substantially cut cold-start wait times by pre-caching container layers), the model remains one persistent Azure VM + Docker devcontainer per developer—not ephemeral MicroVM CoW forks built to fan out dozens of parallel agent runs or power zero-authority-default reviewer handoffs from failing PRs.</li>
           <li><strong>Ambient secrets inside the box:</strong> A Codespace drops <code>GITHUB_TOKEN</code>, user secrets, and open outbound internet directly into the same container where untrusted <code>postinstall</code> scripts and repo hooks execute—zero offline-build separation, zero external boundary proxy, and zero read-only preview VM split.</li>
-          <li><strong>Still two disconnected worlds inside GitHub:</strong> Codespaces and GitHub Actions never unified into one tested-tree authority. Work inside a Codespace emits no verifiable BLAKE3 tested-tree digest for merge or release gates—you still push a branch, wait for cold Actions runners to rebuild, and inherit unprotected deploy tags and repo-level secrets on unreviewed branches.</li>
+          <li><strong>Still two disconnected worlds inside GitHub:</strong> Codespaces and GitHub Actions never unified into one tested-tree authority. Work inside a Codespace emits no externally attested BLAKE3 tested-tree digest for merge or release gates—you still push a branch, wait for separate Actions runners to rebuild, and inherit unprotected deploy tags and repo-level secrets on unreviewed branches unless manually hardened.</li>
           <li><strong>Zero four-principal SOX delegation:</strong> A Codespace runs under one human’s personal GitHub identity, with no separation between Policy Owner, Initiator, Executing Workload, and Independent Approver.</li>
-          <li><strong>Azure lock-in and business-model inertia:</strong> Metered Azure VMs cannot run on a team’s AWS VPC, on-prem GPU cluster, or private Linux servers—and letting enterprises run heavy agent fleets cheaply on their own hardware would directly cannibalize Azure Codespaces and Actions minutes.</li>
+          <li><strong>Single-cloud hosting boundary:</strong> Documented Codespaces compute runs on GitHub-managed Azure VMs rather than supporting portable BYO-compute across a customer’s own AWS VPC, on-prem GPU cluster, or private Linux server fleet.</li>
         </ol>
       </section>
 
       <section id="homelab-trap">
         <h2><span class="sec-num">02</span>The Opposite Trap: Homelab Trust Shortcuts</h2>
-        <p>At the other end of the market, 2026 has produced an exciting wave of post-SSH remote workspace tools aimed at solo developers and homelabbers—including <strong>Superlogical Rex</strong>, open-source <strong>Rune 1.4</strong> (<a href="https://x.com/Tailscale/status/2133964537191612930" target="_blank" rel="noopener"><code>tailscale://workstation/home/me/src/app</code></a>), and budget indie VPS clouds like <strong><code>devsky.cloud</code></strong> ($0.01/hr bare-metal Debian VMs). They prove two real truths: raw compute for agents is cheap, and developers love reconnectable, zero-SSH remote sessions.</p>
+        <p>At the other end of the market, 2026 has produced an exciting wave of remote workspace tools aimed at solo developers and homelabbers—including <strong>Superlogical Rex</strong>, open-source <strong>Rune 1.4</strong> (<a href="https://x.com/Tailscale/status/2133964537191612930" target="_blank" rel="noopener"><code>tailscale://workstation/home/me/src/app</code></a>), and budget indie VPS clouds like <strong><code>devsky.cloud</code></strong> ($0.01/hr bare-metal Debian VMs, as documented in Dec 2026). They prove two real truths: raw compute for agents is cheap, and developers love reconnectable, zero-SSH remote sessions.</p>
         <p>Yet starting with <strong>solo-dev security shortcuts</strong> creates a trap products almost never escape:</p>
         <ul>
           <li><strong>One human = all four principals:</strong> When a solo user is simultaneously Policy Owner, Initiator, Approver, and Host Operator, shortcuts like flat allow-all L3 Tailscale meshes, executing agents directly in <code>/home/me</code>, 30-day plaintext bearer tokens, and pasting LLM/Git keys into remote VMs feel effortless.</li>
-          <li><strong>Flat L3 meshes become lateral-movement highways:</strong> As practitioners increasingly warn (<a href="https://x.com/arkuy99/status/2133912961668547071" target="_blank" rel="noopener"><code>@arkuy99</code></a>), Tailscale authenticates <em>machines</em> at Layer 3, not tasks or agent forks. Put one unpatched dev server or poisoned dependency on one node of an allow-all tailnet, and it gains L3 reach across every port on every box you own.</li>
+          <li><strong>Flat L3 meshes become lateral-movement highways:</strong> While Tailscale supports granular ACLs and grants for disciplined operators, Tailscale authenticates <em>machines</em> at Layer 3 rather than ephemeral tasks or agent forks (<a href="https://x.com/arkuy99/status/2133912961668547071" target="_blank" rel="noopener"><code>@arkuy99</code></a>). Put one unpatched dev server or poisoned dependency on one node of a default allow-all homelab tailnet, and it gains L3 reach across every port on every box you own.</li>
           <li><strong>Impossible retrofit:</strong> Once a tool’s URL scheme, UX, and plugin ecosystem assume <code>host + /home/me + ambient credentials</code>, bolting on MicroVM isolation, external secret proxies, and four-principal SOX separation later means writing a second product.</li>
         </ul>
 
         <div class="callout">
           <span class="callout-label">The Golden Rule</span>
-          <p><strong>Homelab <em>distribution and simplicity</em> is a superpower</strong> (it prevents bloated six-service enterprise-ware). <strong>Homelab <em>trust assumptions</em> are a permanent trap.</strong> Bake the enterprise invariants—disposable CoW MicroVMs, separate read-only preview VMs, external secret proxies, and short-lived four-principal capabilities—into the atomic unit on Day 1, and simply ship a zero-friction <code>1-of-1</code> solo policy profile on top.</p>
+          <p><strong>Homelab <em>distribution and simplicity</em> is a superpower</strong> (it prevents bloated six-service enterprise-ware). <strong>Homelab <em>trust assumptions</em> are a permanent trap.</strong> Bake the enterprise invariants—disposable CoW MicroVMs, separate read-only preview VMs, external secret proxies, and short-lived four-principal capabilities—into the atomic unit on Day 1, and ship a zero-friction <code>1-of-1</code> solo policy profile on top with one non-negotiable honesty rule: <strong>a <code>1-of-1</code> solo policy explicitly suspends independent-approval guarantees</strong> and records that degraded exception inside the signed lifecycle receipt so downstream verifiers can never mistake solo self-approval for an independently reviewed release.</p>
         </div>
       </section>
 
       <section id="boundary-2026">
         <h2><span class="sec-num">03</span>Clean-Sheet 2026 HashiCorp Boundary</h2>
-        <p>The cleanest historical ancestor for our Phase 1 Execution Authority is <strong>HashiCorp Boundary</strong>—which replaced flat VPN meshes and <code>sshd</code> with outbound-only Workers, logical targets instead of IP addresses, Worker-side credential injection from Vault, and active mid-session stream termination. Boundary was ahead of Tailscale on session-layer security, but 2020 Boundary was heavy to operate (Postgres + KMS + Vault + Controller + Workers + desktop-only <code>boundary connect</code> CLI) and knew nothing about Git, PRs, or ephemeral sandboxes.</p>
+        <p>The cleanest historical ancestor for our Phase 1 Execution Authority is <strong>HashiCorp Boundary</strong>—which replaced flat VPN meshes and direct client-to-host SSH exposure with outbound-only Workers, logical targets instead of raw IP addresses, Worker-side credential injection from Vault, and active mid-session stream termination (note that Boundary Workers themselves still typically connect to target <code>sshd</code> or database ports on the private network; our design removes target <code>sshd</code> entirely inside ephemeral MicroVMs). Boundary was ahead of Tailscale on session-layer security, but 2020 Boundary was heavy to operate (Postgres + KMS + Vault + Controller + Workers + desktop-only <code>boundary connect</code> CLI) and knew nothing about Git, PRs, or ephemeral sandboxes.</p>
 
         <div class="table-wrap">
           <table>
@@ -129,12 +129,12 @@
               <tr>
                 <td><strong>Secrets</strong></td>
                 <td>Coupled to HashiCorp Vault cluster</td>
-                <td>Secret-free control plane federating to Infisical <em>Agent Vault</em>, <code>iron-proxy</code>, Vault, NixCI, AWS, and Stripe/OpenRouter</td>
+                <td>Stores no customer production secrets (separate from its own Tier-0 signing keys), federating to Infisical <em>Agent Vault</em>, <code>iron-proxy</code>, Vault, NixCI, AWS, and proposed Stripe/OpenRouter rails</td>
               </tr>
               <tr>
                 <td><strong>Release gate</strong></td>
                 <td>Blind to Git, PRs, tags, or builds</td>
-                <td>One-click <em>“Fork Failed Workspace”</em> + BLAKE3 tested-tree receipts + M-of-N human release approval</td>
+                <td>Zero-authority-default <em>“Fork Failed Workspace”</em> + externally attested BLAKE3 tested-tree receipts + independent human approval (with optional M-of-N enterprise tier)</td>
               </tr>
             </tbody>
           </table>
