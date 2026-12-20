@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Who Owns Agent Identity? The Four-Layer Map — Field Notes | The Workspace-Native Forge</title>
+  <meta name="description" content="Field Note 04: Separating human identity, workspace execution authority, enterprise secret vaults, and commercial inference/spend rails across WorkOS, Cloudflare Sandboxes, Stripe + OpenRouter, and Entire MCP." />
+  <link rel="stylesheet" href="../styles.css" />
+</head>
+<body>
+  <div class="progress-bar" id="progressBar" aria-hidden="true"></div>
+
+  <nav class="topbar" aria-label="Primary">
+    <div class="topbar-inner">
+      <a class="brand" href="../index.html">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>The Workspace-Native Forge</span>
+      </a>
+      <div class="nav-links">
+        <a class="topbar-link" href="../index.html">Overview</a>
+        <a class="topbar-link" href="../identity-and-social-graph.html">Identity &amp; Governance</a>
+        <a class="topbar-link" href="../supply-chain-and-ci.html">Security &amp; Supply Chain</a>
+        <a class="topbar-link" href="../scale-and-skeptics.html">Technical Deep Dive</a>
+        <a class="topbar-link current" href="./index.html">Field Notes</a>
+      </div>
+      <div class="topbar-actions">
+        <a class="topbar-link" href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">GitHub</a>
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle color theme">Theme</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="page-grid" id="top">
+    <aside class="toc" aria-label="Table of contents">
+      <p class="toc-title">On This Page</p>
+      <ol>
+        <li><a href="#traps">1. Three Recurring Traps</a></li>
+        <li><a href="#incumbents">2. WorkOS, Cloudflare &amp; Stripe</a></li>
+        <li><a href="#entire-mcp">3. Entire’s MCP Server</a></li>
+        <li><a href="#four-layers">4. The Four-Layer Map</a></li>
+      </ol>
+      <hr class="toc-divider" />
+      <p class="toc-title">More Field Notes</p>
+      <ul class="toc-companion">
+        <li><a href="./index.html">&larr; All Field Notes</a></li>
+        <li><a href="./enki-forge-review.html">01 · Enki Forge Review</a></li>
+        <li><a href="./codespaces-and-homelab-trap.html">02 · Codespaces &amp; Homelab Trap</a></li>
+        <li><a href="./december-2026-security-inflection.html">03 · Dec 2026 Security Inflection</a></li>
+      </ul>
+    </aside>
+
+    <article>
+      <header>
+        <p class="breadcrumb"><a href="../index.html">The Workspace-Native Forge</a> / <a href="./index.html">Field Notes</a> / 04</p>
+        <p class="kicker">Field Note 04 &middot; Identity &amp; Ecosystem Mapping</p>
+        <h1>Who Owns Agent Identity? Stripe + OpenRouter, WorkOS, Entire MCP, and the Four-Layer Map</h1>
+        <p class="subtitle">Everyone from payments giants to LLM gateways to Git hosts is claiming a slice of “agent identity.” Separating economic spend, secret proxying, and code-graph execution authority reveals how these systems actually compose.</p>
+        <div class="meta">
+          <span>December 19, 2026</span>
+          <span>&middot;</span>
+          <span>6 min read</span>
+        </div>
+        <div class="meta-tags">
+          <span class="tag">stripe-openrouter</span>
+          <span class="tag">workos</span>
+          <span class="tag">cloudflare-sandboxes</span>
+          <span class="tag">entire-mcp</span>
+          <span class="tag">agent-identity</span>
+        </div>
+      </header>
+
+      <section id="traps">
+        <h2><span class="sec-num">01</span>Three Recurring Traps in Agent Auth Debates</h2>
+        <p>Recent engineering threads across X highlight how urgently teams want to move past pasted API keys and interactive OAuth browser popups—and how easily proposed fixes fall into structural anti-patterns:</p>
+        <ul>
+          <li><strong>Putting identity in the LLM model router (<a href="https://x.com/arpit_bhayani/status/2133411008316338373" target="_blank" rel="noopener"><code>@arpit_bhayani</code></a>):</strong> Keeping real provider keys outside agents via an egress gateway is right, but minting per-agent “virtual keys” at the inference router creates yet another parallel authorization silo that GitHub, Infisical, AWS, and NixCI cannot understand—and breaks when one engineer forks 500 ephemeral subagents before lunch. Worse, pooling individual consumer user accounts behind a shared router collides directly with ZDR commitments and provider anti-abuse bans (<a href="https://x.com/lydiahallie/status/2133283399297298466" target="_blank" rel="noopener"><code>@lydiahallie</code></a>).</li>
+          <li><strong>“Agent reputation on the auth server” + “one grant across apps” (<a href="https://x.com/SaidAitmbarek/status/2133630513524945257" target="_blank" rel="noopener"><code>@SaidAitmbarek</code></a>):</strong> An ephemeral forked agent is not a stable subject whose reputation can safely grant hard permissions—prompt injection instantly hijacks a “trusted” agent’s score—and one cross-app super-grant turns a single compromised tool into a full-stack breach.</li>
+          <li><strong>Conflating tool ergonomics with authorization (<a href="https://x.com/arpit_bhayani/status/2134137385436987758" target="_blank" rel="noopener"><code>@arpit_bhayani</code></a> &amp; <a href="https://x.com/PsudoMike/status/2133987553296474125" target="_blank" rel="noopener"><code>@PsudoMike</code></a>):</strong> Bundling multi-step invariants into a single deterministic MCP tool (e.g., <code>issue-refund</code> instead of four primitive APIs) is great design—it stops models from skipping validation steps. Yet as payments engineers point out for Real-Time Rail transfers, <em>irreversible writes</em> (sending money, merging to <code>main</code>, tagging production releases) still require an accountable human signing off on <em>that exact payload or BLAKE3 digest</em>, because there is no chargeback once an irreversible action executes.</li>
+        </ul>
+      </section>
+
+      <section id="incumbents">
+        <h2><span class="sec-num">02</span>What WorkOS, Cloudflare, and Stripe + OpenRouter Already Solve</h2>
+        <p>Intellectual honesty requires recognizing how fast serious infrastructure incumbents are shipping real primitives in late 2026:</p>
+        <ul>
+          <li><strong>WorkOS Agent Auth (AuthKit):</strong> Already ships <em>Agent Blueprints</em>, user-delegated sessions capped to the strict intersection of user rights and blueprint limits, short-lived tokens (&le;1 hr), <strong>RFC 8707 audience binding</strong> (blocking cross-MCP-server replay), and centralized revocation.</li>
+          <li><strong>Cloudflare Sandboxes + Outbound Workers:</strong> Already ships cloud sandboxes holding zero raw secrets inside, programmable egress proxies (<code>outboundByHost</code>) injecting credentials outside the sandbox, domain allowlists, and runtime OIDC <em>Federated Credential Bindings</em>.</li>
+          <li><strong>Stripe + OpenRouter + <code>@stripe/agent-identity</code> (<a href="https://x.com/noyesclt/status/2133500187842584867" target="_blank" rel="noopener">interview summary</a>):</strong> Stripe’s ~$7.5B acquisition of OpenRouter—combined with Metronome metering, Tempo stablecoin settlement, and SD-JWT-VC / Privacy Pass attestations—positions Stripe to own <strong>economic and multi-model inference identity</strong>, finally replacing pasted static <code>sk-...</code> API key honeypots with spend-capped, attested inference grants across dozens of frontier models.</li>
+        </ul>
+        <p>None of these three, however, owns your <strong>code graph, VCS semantics, BYO-compute MicroVMs, or four-principal SOX release gates</strong>. Stripe knows wallets and merchants, not <code>CODEOWNERS</code> or BLAKE3 tested-tree receipts; Cloudflare Sandboxes are cloud-locked to Cloudflare’s edge; and WorkOS handles SSO/SCIM/OAuth without running isolated CoW workspaces or gating production tags.</p>
+      </section>
+
+      <section id="entire-mcp">
+        <h2><span class="sec-num">03</span>Entire’s MCP Server: Smart Memory, Familiar Gaps</h2>
+        <p><strong>Entire’s hosted MCP server</strong> (<code>https://mcp.entire.com/mcp</code>) lets Claude Code, Codex, ChatGPT, and other clients query <em>“the session behind a commit”</em>, search past team reasoning, and continue work across harnesses. That is a real developer-experience win for institutional memory—and confirms MCP as the universal cross-harness interface.</p>
+        <p>At the same time, it sharpens two critical security boundaries:</p>
+        <ol>
+          <li><strong>Transcript continuation is still not a Workspace Fork:</strong> Handing Codex a Git diff and saved text transcript from Claude Code still leaves execution on local laptops or external CI runners—without warm CoW MicroVMs, read-only preview VMs, or external secret proxies—and cached personal Entire OAuth sessions (<em>“sign in with your Entire account… you won’t have to sign in again”</em>) remain high-value local bearer targets lacking four-principal SOX separation.</li>
+          <li><strong>Historical agent transcripts are untrusted data, not trusted instructions:</strong> Serving past sessions into future privileged coding agents over MCP creates a persistent <strong>indirect prompt-injection vector</strong> and a <strong>secret-amplification hazard</strong> unless transcripts are strictly redacted and ACL-scoped before ever entering another agent’s context window.</li>
+        </ol>
+      </section>
+
+      <section id="four-layers">
+        <h2><span class="sec-num">04</span>The Clean Four-Layer Division of Labor</h2>
+        <p>Once you stop asking a payments processor, a model router, or an OS keychain to own everything, the ecosystem snaps into four complementary layers—where our Workspace-Native Forge composes cleanly with WorkOS, Infisical, NixCI, and Stripe + OpenRouter instead of fighting them:</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Identity &amp; Control Layer</th>
+                <th>Natural Owner</th>
+                <th>What It Enforces</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1. Human &amp; Org Identity</strong></td>
+                <td>Enterprise IdP (Okta, Entra, Google, WorkOS)</td>
+                <td><em>“Alice is an active Acme engineer in Payments.”</em></td>
+              </tr>
+              <tr>
+                <td><strong>2. Workspace &amp; Code Execution Authority</strong></td>
+                <td><strong>Workspace-Native Forge</strong> (Phase 1 Execution Authority)</td>
+                <td><em>“Policy Owner &rarr; Alice &rarr; Workspace #412 &rarr; Fork #37 may mutate this offline CoW MicroVM, attach this PTY, and emit a signed BLAKE3 tested-tree receipt; Bob independently approves merge &amp; release.”</em></td>
+              </tr>
+              <tr>
+                <td><strong>3. Production &amp; Infra Secrets</strong></td>
+                <td>Enterprise Vault / Boundary Proxy (Infisical <em>Agent Vault</em>, <code>iron-proxy</code>, Vault, NixCI WIF)</td>
+                <td>Verifies the forge’s 4-principal claim and injects DB, cloud, and binary-cache credentials strictly outside the MicroVM</td>
+              </tr>
+              <tr>
+                <td><strong>4. Multi-Model Inference &amp; Spend</strong></td>
+                <td>Commercial Inference &amp; Payment Rails (Stripe + OpenRouter, Bedrock, Vertex)</td>
+                <td>Verifies the forge’s 4-principal claim and routes across models under hard per-task token/dollar caps with zero pasted <code>sk-...</code> keys</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <nav class="page-nav" aria-label="Page navigation">
+        <a href="./december-2026-security-inflection.html">
+          <span class="page-nav-dir">&larr; Previous: Field Note 03</span>
+          <span class="page-nav-title">Dec 2026 Developer-Security Inflection</span>
+        </a>
+        <a class="next" href="../index.html">
+          <span class="page-nav-dir">Back to Monograph &rarr;</span>
+          <span class="page-nav-title">The Workspace-Native Forge (Overview)</span>
+        </a>
+      </nav>
+
+      <footer>
+        <span>The Workspace-Native Forge &middot; Field Notes</span>
+        <span><a href="../index.html">Overview</a> &middot; <a href="./index.html">Field Notes</a> &middot; <a href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">GitHub</a></span>
+      </footer>
+    </article>
+  </div>
+
+  <script src="../site.js"></script>
+</body>
+</html>

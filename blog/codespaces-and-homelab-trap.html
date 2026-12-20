@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Why GitHub Codespaces Missed—and How Homelab Shortcuts Trap Dev Tools — Field Notes</title>
+  <meta name="description" content="Field Note 02: Why GitHub Codespaces failed to become a Workspace-Native Forge, how solo-dev trust shortcuts (Rune 1.4, devsky.cloud, flat tailnets) lock products out of enterprise governance, and how clean-sheet 2026 Boundary + rexweb breaks the mold." />
+  <link rel="stylesheet" href="../styles.css" />
+</head>
+<body>
+  <div class="progress-bar" id="progressBar" aria-hidden="true"></div>
+
+  <nav class="topbar" aria-label="Primary">
+    <div class="topbar-inner">
+      <a class="brand" href="../index.html">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>The Workspace-Native Forge</span>
+      </a>
+      <div class="nav-links">
+        <a class="topbar-link" href="../index.html">Overview</a>
+        <a class="topbar-link" href="../identity-and-social-graph.html">Identity &amp; Governance</a>
+        <a class="topbar-link" href="../supply-chain-and-ci.html">Security &amp; Supply Chain</a>
+        <a class="topbar-link" href="../scale-and-skeptics.html">Technical Deep Dive</a>
+        <a class="topbar-link current" href="./index.html">Field Notes</a>
+      </div>
+      <div class="topbar-actions">
+        <a class="topbar-link" href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">GitHub</a>
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle color theme">Theme</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="page-grid" id="top">
+    <aside class="toc" aria-label="Table of contents">
+      <p class="toc-title">On This Page</p>
+      <ol>
+        <li><a href="#codespaces">1. Why Codespaces Missed</a></li>
+        <li><a href="#homelab-trap">2. The Homelab-Shortcuts Trap</a></li>
+        <li><a href="#boundary-2026">3. Re-Engineering Boundary for 2026</a></li>
+        <li><a href="#rexweb">4. Open Adapters: rexweb &amp; Rex</a></li>
+      </ol>
+      <hr class="toc-divider" />
+      <p class="toc-title">More Field Notes</p>
+      <ul class="toc-companion">
+        <li><a href="./index.html">&larr; All Field Notes</a></li>
+        <li><a href="./enki-forge-review.html">01 · Enki Forge Review</a></li>
+        <li><a href="./december-2026-security-inflection.html">03 · Dec 2026 Security Inflection &rarr;</a></li>
+        <li><a href="./four-layer-agent-identity-map.html">04 · Who Owns Agent Identity? &rarr;</a></li>
+      </ul>
+    </aside>
+
+    <article>
+      <header>
+        <p class="breadcrumb"><a href="../index.html">The Workspace-Native Forge</a> / <a href="./index.html">Field Notes</a> / 02</p>
+        <p class="kicker">Field Note 02 &middot; Product Strategy &amp; Control-Plane Design</p>
+        <h1>Why GitHub Codespaces Never Became the Workspace-Native Forge (and How Homelab Shortcuts Trap Dev Tools)</h1>
+        <p class="subtitle">On paper, GitHub already owned the code host and shipped cloud workspaces in 2020. Meanwhile, a new wave of Tailscale-first remote tools is thriving among solo devs. Examining why neither crosses cleanly into enterprise agent governance points straight to the winning blueprint: <em>enterprise invariants with homelab ergonomics</em>.</p>
+        <div class="meta">
+          <span>December 19, 2026</span>
+          <span>&middot;</span>
+          <span>6 min read</span>
+        </div>
+        <div class="meta-tags">
+          <span class="tag">codespaces</span>
+          <span class="tag">hashicorp-boundary</span>
+          <span class="tag">tailscale</span>
+          <span class="tag">rexweb</span>
+          <span class="tag">byo-compute</span>
+        </div>
+      </header>
+
+      <section id="codespaces">
+        <h2><span class="sec-num">01</span>Why GitHub Codespaces Missed the Agent Era</h2>
+        <p>Every CTO evaluating a Workspace-Native Forge asks the obvious question first: <em>didn’t GitHub already solve this with Codespaces?</em> The short answer is no—because Codespaces bolted a metered Azure VS Code container <em>onto the side</em> of GitHub’s 2008 Git/CI model instead of making the isolated, accountable workspace the core security primitive:</p>
+        <ol>
+          <li><strong>Human-paced devcontainers, not agent-scale CoW forks:</strong> Built around one persistent Azure VM + Docker devcontainer per human, Codespaces cold-starts in tens of seconds to minutes and cannot cheaply clone 30 parallel AI agent branches or power one-click <em>“Fork Failed Workspace”</em> handoffs from failing PRs.</li>
+          <li><strong>Ambient secrets inside the box:</strong> A Codespace drops <code>GITHUB_TOKEN</code>, user secrets, and open outbound internet directly into the same container where untrusted <code>postinstall</code> scripts and repo hooks execute—zero offline-build separation, zero external boundary proxy, and zero read-only preview VM split.</li>
+          <li><strong>Still two disconnected worlds inside GitHub:</strong> Codespaces and GitHub Actions never unified into one tested-tree authority. Work inside a Codespace emits no verifiable BLAKE3 tested-tree digest for merge or release gates—you still push a branch, wait for cold Actions runners to rebuild, and inherit unprotected deploy tags and repo-level secrets on unreviewed branches.</li>
+          <li><strong>Zero four-principal SOX delegation:</strong> A Codespace runs under one human’s personal GitHub identity, with no separation between Policy Owner, Initiator, Executing Workload, and Independent Approver.</li>
+          <li><strong>Azure lock-in and business-model inertia:</strong> Metered Azure VMs cannot run on a team’s AWS VPC, on-prem GPU cluster, or private Linux servers—and letting enterprises run heavy agent fleets cheaply on their own hardware would directly cannibalize Azure Codespaces and Actions minutes.</li>
+        </ol>
+      </section>
+
+      <section id="homelab-trap">
+        <h2><span class="sec-num">02</span>The Opposite Trap: Homelab Trust Shortcuts</h2>
+        <p>At the other end of the market, 2026 has produced an exciting wave of post-SSH remote workspace tools aimed at solo developers and homelabbers—including <strong>Superlogical Rex</strong>, open-source <strong>Rune 1.4</strong> (<a href="https://x.com/Tailscale/status/2133964537191612930" target="_blank" rel="noopener"><code>tailscale://workstation/home/me/src/app</code></a>), and budget indie VPS clouds like <strong><code>devsky.cloud</code></strong> ($0.01/hr bare-metal Debian VMs). They prove two real truths: raw compute for agents is cheap, and developers love reconnectable, zero-SSH remote sessions.</p>
+        <p>Yet starting with <strong>solo-dev security shortcuts</strong> creates a trap products almost never escape:</p>
+        <ul>
+          <li><strong>One human = all four principals:</strong> When a solo user is simultaneously Policy Owner, Initiator, Approver, and Host Operator, shortcuts like flat allow-all L3 Tailscale meshes, executing agents directly in <code>/home/me</code>, 30-day plaintext bearer tokens, and pasting LLM/Git keys into remote VMs feel effortless.</li>
+          <li><strong>Flat L3 meshes become lateral-movement highways:</strong> As practitioners increasingly warn (<a href="https://x.com/arkuy99/status/2133912961668547071" target="_blank" rel="noopener"><code>@arkuy99</code></a>), Tailscale authenticates <em>machines</em> at Layer 3, not tasks or agent forks. Put one unpatched dev server or poisoned dependency on one node of an allow-all tailnet, and it gains L3 reach across every port on every box you own.</li>
+          <li><strong>Impossible retrofit:</strong> Once a tool’s URL scheme, UX, and plugin ecosystem assume <code>host + /home/me + ambient credentials</code>, bolting on MicroVM isolation, external secret proxies, and four-principal SOX separation later means writing a second product.</li>
+        </ul>
+
+        <div class="callout">
+          <span class="callout-label">The Golden Rule</span>
+          <p><strong>Homelab <em>distribution and simplicity</em> is a superpower</strong> (it prevents bloated six-service enterprise-ware). <strong>Homelab <em>trust assumptions</em> are a permanent trap.</strong> Bake the enterprise invariants—disposable CoW MicroVMs, separate read-only preview VMs, external secret proxies, and short-lived four-principal capabilities—into the atomic unit on Day 1, and simply ship a zero-friction <code>1-of-1</code> solo policy profile on top.</p>
+        </div>
+      </section>
+
+      <section id="boundary-2026">
+        <h2><span class="sec-num">03</span>Clean-Sheet 2026 HashiCorp Boundary</h2>
+        <p>The cleanest historical ancestor for our Phase 1 Execution Authority is <strong>HashiCorp Boundary</strong>—which replaced flat VPN meshes and <code>sshd</code> with outbound-only Workers, logical targets instead of IP addresses, Worker-side credential injection from Vault, and active mid-session stream termination. Boundary was ahead of Tailscale on session-layer security, but 2020 Boundary was heavy to operate (Postgres + KMS + Vault + Controller + Workers + desktop-only <code>boundary connect</code> CLI) and knew nothing about Git, PRs, or ephemeral sandboxes.</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Layer</th>
+                <th>2020 HashiCorp Boundary</th>
+                <th>2026 Clean-Sheet Execution Authority</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Targets</strong></td>
+                <td>Manually registered static VMs &amp; DB IPs</td>
+                <td>Dynamic PR/branch workspaces (disposable offline CoW MicroVMs + separate read-only preview VMs)</td>
+              </tr>
+              <tr>
+                <td><strong>Identity</strong></td>
+                <td>Interactive human SSO (1 human = 1 session)</td>
+                <td>Four-principal human-rooted PoP capabilities (Biscuit/UCAN or SPIFFE + RFC 8693) attenuating across forked agents</td>
+              </tr>
+              <tr>
+                <td><strong>Transport</strong></td>
+                <td>Custom TCP proxy via desktop CLI</td>
+                <td>Outbound HTTP/3 (+ HTTP/2 TCP fallback) &amp; Iroh QUIC across browsers, <code>t3code</code>, CLI, and mobile</td>
+              </tr>
+              <tr>
+                <td><strong>Secrets</strong></td>
+                <td>Coupled to HashiCorp Vault cluster</td>
+                <td>Secret-free control plane federating to Infisical <em>Agent Vault</em>, <code>iron-proxy</code>, Vault, NixCI, AWS, and Stripe/OpenRouter</td>
+              </tr>
+              <tr>
+                <td><strong>Release gate</strong></td>
+                <td>Blind to Git, PRs, tags, or builds</td>
+                <td>One-click <em>“Fork Failed Workspace”</em> + BLAKE3 tested-tree receipts + M-of-N human release approval</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="rexweb">
+        <h2><span class="sec-num">04</span>Pluggable Open Terminals: Why <code>rcarmo/rexweb</code> Completes the Picture</h2>
+        <p>Superlogical’s closed-source <strong>Rex</strong> proved how good durable multi-device terminals (<code>libghostty</code> + <code>OSC 7501</code>) feel—and its built-in <code>tsnet</code> Tailscale mode makes solo setup effortless. Because <code>rex-server</code> is proprietary, however, our Execution Authority should never ask Rex to be the network or security backbone.</p>
+        <p>Community projects like <a href="https://github.com/rcarmo/rexweb" target="_blank" rel="noopener"><strong><code>rcarmo/rexweb</code></strong></a> (an independent, open-source single Go binary implementing Rex API rev 12 alongside an embedded Ghostty WASM browser client, with zero Tailscale baked in and strict <code>127.0.0.1</code> / Unix-socket binding) show how cleanly the adapter pattern works in practice: run one open <code>rexweb</code> instance inside each disposable CoW MicroVM behind our outbound HTTP/3 or Iroh gateway, and reviewers get <strong>both</strong> zero-install Ghostty WASM browser tabs <strong>and</strong> unmodified native <code>Rex.app</code> compatibility—with zero proprietary server lock-in and zero Tailscale required.</p>
+      </section>
+
+      <nav class="page-nav" aria-label="Page navigation">
+        <a href="./enki-forge-review.html">
+          <span class="page-nav-dir">&larr; Previous: Field Note 01</span>
+          <span class="page-nav-title">Enki Forge Review</span>
+        </a>
+        <a class="next" href="./december-2026-security-inflection.html">
+          <span class="page-nav-dir">Next: Field Note 03 &rarr;</span>
+          <span class="page-nav-title">Dec 2026 Developer-Security Inflection</span>
+        </a>
+      </nav>
+
+      <footer>
+        <span>The Workspace-Native Forge &middot; Field Notes</span>
+        <span><a href="../index.html">Overview</a> &middot; <a href="./index.html">Field Notes</a> &middot; <a href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">GitHub</a></span>
+      </footer>
+    </article>
+  </div>
+
+  <script src="../site.js"></script>
+</body>
+</html>

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Field Notes — The Workspace-Native Forge</title>
+  <meta name="description" content="Topical architecture reviews, incident autopsies, and ecosystem assessments companion to The Workspace-Native Forge monograph." />
+  <link rel="stylesheet" href="../styles.css" />
+</head>
+<body>
+  <div class="progress-bar" id="progressBar" aria-hidden="true"></div>
+
+  <nav class="topbar" aria-label="Primary">
+    <div class="topbar-inner">
+      <a class="brand" href="../index.html">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>The Workspace-Native Forge</span>
+      </a>
+      <div class="nav-links">
+        <a class="topbar-link" href="../index.html">Overview</a>
+        <a class="topbar-link" href="../identity-and-social-graph.html">Identity &amp; Governance</a>
+        <a class="topbar-link" href="../supply-chain-and-ci.html">Security &amp; Supply Chain</a>
+        <a class="topbar-link" href="../scale-and-skeptics.html">Technical Deep Dive</a>
+        <a class="topbar-link current" href="./index.html">Field Notes</a>
+      </div>
+      <div class="topbar-actions">
+        <a class="topbar-link" href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">GitHub</a>
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle color theme">Theme</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="page-grid" id="top">
+    <aside class="toc" aria-label="Table of contents">
+      <p class="toc-title">Field Notes</p>
+      <ol>
+        <li><a href="./enki-forge-review.html">01 · Enki Forge Review</a></li>
+        <li><a href="./codespaces-and-homelab-trap.html">02 · Codespaces &amp; Homelab Trap</a></li>
+        <li><a href="./december-2026-security-inflection.html">03 · Dec 2026 Security Inflection</a></li>
+        <li><a href="./four-layer-agent-identity-map.html">04 · Who Owns Agent Identity?</a></li>
+      </ol>
+      <hr class="toc-divider" />
+      <p class="toc-title">Core Monograph</p>
+      <ul class="toc-companion">
+        <li><a href="../index.html">&larr; Main Overview Essay</a></li>
+        <li><a href="../identity-and-social-graph.html">01 · Identity &amp; Governance</a></li>
+        <li><a href="../supply-chain-and-ci.html">02 · Security &amp; Supply Chain</a></li>
+        <li><a href="../scale-and-skeptics.html">03 · Technical Deep Dive</a></li>
+      </ul>
+    </aside>
+
+    <article>
+      <header>
+        <p class="breadcrumb"><a href="../index.html">The Workspace-Native Forge</a> / Field Notes</p>
+        <p class="kicker">Field Notes &middot; Architecture Reviews &amp; Incident Autopsies</p>
+        <h1>Field Notes</h1>
+        <p class="subtitle">Focused essays examining real-world launches, security incidents, and ecosystem debates—kept separate from the core four-page monograph so the foundational architecture stays lean and timeless.</p>
+        <div class="meta">
+          <span>December 2026</span>
+          <span>&middot;</span>
+          <span>4 essays</span>
+        </div>
+      </header>
+
+      <section id="posts">
+        <div class="capability-grid">
+          <div class="cap-card">
+            <span class="cap-num">FIELD NOTE 01 &middot; DEC 19, 2026</span>
+            <h3><a href="./enki-forge-review.html">Enki Forge Review: Sovereign Air-Gapped MicroVM CI—and the Five Gaps Beyond Batch Runners</a></h3>
+            <p>A friendly technical review of Benoît Chesneau’s Erlang/OTP forge (<code>beam_microvm</code>, outbound-HTTPS runners, repo-scoped MCP) and the five security and workspace gaps that remain beyond batch CI.</p>
+          </div>
+
+          <div class="cap-card">
+            <span class="cap-num">FIELD NOTE 02 &middot; DEC 19, 2026</span>
+            <h3><a href="./codespaces-and-homelab-trap.html">Why GitHub Codespaces Never Became the Workspace-Native Forge (and How Homelab Shortcuts Trap Dev Tools)</a></h3>
+            <p>Why Azure devcontainers missed the agent era, why solo-dev trust shortcuts (<code>Rune 1.4</code>, <code>devsky.cloud</code>, flat tailnets) lock products out of enterprise governance, and how clean-sheet 2026 Boundary + <code>rexweb</code> escapes the trap.</p>
+          </div>
+
+          <div class="cap-card">
+            <span class="cap-num">FIELD NOTE 03 &middot; DEC 19, 2026</span>
+            <h3><a href="./december-2026-security-inflection.html">The December 2026 Developer-Security Inflection: 1Password, Vite <code>CVE-2026-140097</code>, <code>SSHush</code>, and Why Banning Linux Laptops Is a Band-Aid</a></h3>
+            <p>Synthesizing one extraordinary week of real-world incidents—1Password’s RCA &amp; corporate Linux deprecation, Vite Keychain theft, macOS <code>securityd</code>, Anthropic’s sandbox clarification, hardware DPoP, and <code>SSHush</code>.</p>
+          </div>
+
+          <div class="cap-card">
+            <span class="cap-num">FIELD NOTE 04 &middot; DEC 19, 2026</span>
+            <h3><a href="./four-layer-agent-identity-map.html">Who Owns Agent Identity? Stripe + OpenRouter, WorkOS, Entire MCP, and the Four-Layer Map</a></h3>
+            <p>Mapping WorkOS Agent Auth, Cloudflare Sandboxes, Stripe’s OpenRouter acquisition, Entire’s MCP server, and payments-rail lessons into a clean four-layer division of labor for autonomous software agents.</p>
+          </div>
+        </div>
+      </section>
+
+      <nav class="page-nav" aria-label="Page navigation">
+        <a href="../index.html">
+          <span class="page-nav-dir">&larr; Back to Monograph</span>
+          <span class="page-nav-title">The Workspace-Native Forge (Overview)</span>
+        </a>
+        <a class="next" href="./enki-forge-review.html">
+          <span class="page-nav-dir">Start Reading: Field Note 01 &rarr;</span>
+          <span class="page-nav-title">Enki Forge Review</span>
+        </a>
+      </nav>
+
+      <footer>
+        <span>The Workspace-Native Forge &middot; Field Notes</span>
+        <span><a href="../index.html">Overview</a> &middot; <a href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">GitHub</a></span>
+      </footer>
+    </article>
+  </div>
+
+  <script src="../site.js"></script>
+</body>
+</html>

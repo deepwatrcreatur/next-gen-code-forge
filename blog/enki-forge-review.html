@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Enki Forge Review — Field Notes | The Workspace-Native Forge</title>
+  <meta name="description" content="Field Note 01: A friendly architectural assessment of Enki Forge’s air-gapped MicroVM CI, outbound-HTTPS runners, and repo-scoped MCP—and the five security and workspace gaps beyond batch CI." />
+  <link rel="stylesheet" href="../styles.css" />
+</head>
+<body>
+  <div class="progress-bar" id="progressBar" aria-hidden="true"></div>
+
+  <nav class="topbar" aria-label="Primary">
+    <div class="topbar-inner">
+      <a class="brand" href="../index.html">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>The Workspace-Native Forge</span>
+      </a>
+      <div class="nav-links">
+        <a class="topbar-link" href="../index.html">Overview</a>
+        <a class="topbar-link" href="../identity-and-social-graph.html">Identity &amp; Governance</a>
+        <a class="topbar-link" href="../supply-chain-and-ci.html">Security &amp; Supply Chain</a>
+        <a class="topbar-link" href="../scale-and-skeptics.html">Technical Deep Dive</a>
+        <a class="topbar-link current" href="./index.html">Field Notes</a>
+      </div>
+      <div class="topbar-actions">
+        <a class="topbar-link" href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">GitHub</a>
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle color theme">Theme</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="page-grid" id="top">
+    <aside class="toc" aria-label="Table of contents">
+      <p class="toc-title">On This Page</p>
+      <ol>
+        <li><a href="#overview">1. Why Enki Forge Matters</a></li>
+        <li><a href="#strengths">2. Six Strong Alignments</a></li>
+        <li><a href="#gaps">3. Five Remaining Gaps</a></li>
+        <li><a href="#verdict">4. Bottom Line</a></li>
+      </ol>
+      <hr class="toc-divider" />
+      <p class="toc-title">More Field Notes</p>
+      <ul class="toc-companion">
+        <li><a href="./index.html">&larr; All Field Notes</a></li>
+        <li><a href="./codespaces-and-homelab-trap.html">02 · Codespaces &amp; Homelab Trap &rarr;</a></li>
+        <li><a href="./december-2026-security-inflection.html">03 · Dec 2026 Security Inflection &rarr;</a></li>
+        <li><a href="./four-layer-agent-identity-map.html">04 · Who Owns Agent Identity? &rarr;</a></li>
+      </ul>
+    </aside>
+
+    <article>
+      <header>
+        <p class="breadcrumb"><a href="../index.html">The Workspace-Native Forge</a> / <a href="./index.html">Field Notes</a> / 01</p>
+        <p class="kicker">Field Note 01 &middot; Architecture Review</p>
+        <h1>Enki Forge Review: Sovereign Air-Gapped MicroVM CI—and the Five Gaps Beyond Batch Runners</h1>
+        <p class="subtitle">Benoît Chesneau’s Erlang/OTP forge ships real hardware-isolated, default-offline MicroVM CI and outbound-HTTPS runners in one self-contained server. Here is where it converges with our security model—and where a Workspace-Native Forge still goes further.</p>
+        <div class="meta">
+          <span>December 19, 2026</span>
+          <span>&middot;</span>
+          <span>5 min read</span>
+        </div>
+        <div class="meta-tags">
+          <span class="tag">enki-forge</span>
+          <span class="tag">microvm-ci</span>
+          <span class="tag">erlang-otp</span>
+          <span class="tag">mcp</span>
+          <span class="tag">supply-chain</span>
+        </div>
+      </header>
+
+      <section id="overview">
+        <h2><span class="sec-num">01</span>Why Enki Forge Stands Out</h2>
+        <p>Most “AI-era” developer launches in late 2026 sit cleanly on one side of a split: hosted intent/transcript layers (like Entire) outsource execution to external CI runners, while cloud sandbox vendors (Modal, Daytona, Cloudflare Sandboxes) own execution without owning the code host. <a href="https://enki-bridge.eu/forge/" target="_blank" rel="noopener"><strong>Enki Forge</strong></a> (announced by <a href="https://x.com/benoitc/status/2133934230216335569" target="_blank" rel="noopener"><code>@benoitc</code></a> / Enki Bridge) is notable because it refuses that split inside one sovereign, self-hosted Erlang/OTP server (AGPL-3.0) paired with an Apache-2.0 Rust CLI (<code>ef</code>).</p>
+        <p>Reading past the launch post into Enki Forge’s actual <a href="https://docs.enki-bridge.eu/ci-pipelines/" target="_blank" rel="noopener">CI Pipelines</a> and <a href="https://docs.enki-bridge.eu/cli-and-ai/" target="_blank" rel="noopener">CLI &amp; AI Agents</a> documentation shows one of the cleanest real-world security postures shipped in an open-source forge to date.</p>
+      </section>
+
+      <section id="strengths">
+        <h2><span class="sec-num">02</span>Six Areas Where Enki Forge Aligns Directly With Our Thinking</h2>
+        <ol>
+          <li><strong>Air-gapped (<code>network: none</code>) hardware-isolated MicroVM CI by default:</strong> Every job boots in a fresh <code>beam_microvm</code> guest (Linux KVM, macOS Apple Silicon Hypervisor, or FreeBSD <code>bhyve</code>) with zero outbound network access by default. Even Docker builds (<code>docker: true</code>) run a private <code>dockerd</code> <em>inside</em> the MicroVM—eliminating host Docker-socket exposure completely.</li>
+          <li><strong>Outbound-HTTPS BYO-compute runners (<code>enki_runner</code>):</strong> External Linux KVM and Apple Silicon workers connect <em>outbound</em> over HTTPS to the forge—zero open inbound firewall ports and zero inbound <code>sshd</code>, closely matching our Boundary-style worker model.</li>
+          <li><strong>Hardened external-PR and cache-poisoning defaults:</strong> External fork PRs, non-writer pushes, and untrusted manual refs pause in <em>Waiting Approval</em>, withhold repository secrets, force <code>network: none</code>, block cache writes (falling back to read-only protected caches), and block OCI/Pages/Release publishing. That kills <code>pull_request_target</code> and shared-cache poisoning out of the box.</li>
+          <li><strong>Repo-scoped MCP (<code>/:owner/:repo/mcp</code>) + OAuth 2.1 PKCE:</strong> Rather than relying solely on account-wide PATs, Enki exposes repo-scoped Streamable HTTP MCP endpoints with <code>?toolsets=dev</code> schema filtering.</li>
+          <li><strong>Zero-bloat sovereign ops:</strong> Embedded Barrel DocDB, bare Git repos, built-in OCI registry, Pages, 2-site active-active replication, Ed25519 key-pinned P2P mirroring, and ForgeFed—zero Postgres, zero Redis, zero hyperscaler lock-in.</li>
+          <li><strong>Strong baseline hygiene:</strong> Passkeys, TOTP 2FA, SSHSIG/GPG verified commits, invite-only defaults, instant JWT revocation, replicated audit logs, and a webhook-first GitHub bridge for gradual migration.</li>
+        </ol>
+      </section>
+
+      <section id="gaps">
+        <h2><span class="sec-num">03</span>Five Security &amp; Workspace Gaps Where Our Model Goes Further</h2>
+        <p>Evaluating Enki Forge against the real-world threat model in <a href="../supply-chain-and-ci.html">Deep Dive 02</a>—especially the 2026 1Password RCA, Vite <code>CVE-2026-140097</code>, and multi-agent SOX governance—reveals five structural places where a Workspace-Native Forge still goes decisively further:</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Gap</th>
+                <th>Enki Forge Today</th>
+                <th>Workspace-Native Forge Model</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1. Compromised internal writer</strong></td>
+                <td>Strict untrusted sandbox targets <em>external forks &amp; non-writers</em>; internal writer branches and <code>docker: true</code> jobs (<code>network: egress</code>) still face the ambient repo-secret risk</td>
+                <td><span class="badge badge-yes">Zero Ambient Secrets</span> No build VM—internal or external—ever holds raw secrets; calls pass through external operation-scoped proxies (<code>iron-proxy</code> / Infisical) and releases require independent M-of-N approval</td>
+              </tr>
+              <tr>
+                <td><strong>2. MCP tool surface &amp; delegation</strong></td>
+                <td>188 MCP tools over user-bound OAuth 2.1 PKCE (filtered via <code>?toolsets=</code>)</td>
+                <td><span class="badge badge-yes">4-Principal PoP</span> Narrow deterministic task tools + four-principal SOX separation (<em>Policy Owner &rarr; Initiator &rarr; Workload &rarr; Approver</em>), hardware PoP/DPoP, and offline-attenuable Biscuit/UCAN grants</td>
+              </tr>
+              <tr>
+                <td><strong>3. Batch CI vs. live forkable workspaces</strong></td>
+                <td>Batch <code>.enki/ci.yml</code> DAG pipelines over bare Git repos</td>
+                <td><span class="badge badge-yes">Warm CoW + Previews</span> Pre-warmed interactive CoW agent MicroVMs, one-click <em>“Fork Failed Workspace”</em> under a reviewer’s own permissions, durable PTYs (<code>rexweb</code>/Rex), and separate read-only preview VMs</td>
+              </tr>
+              <tr>
+                <td><strong>4. Legacy SSH &amp; static deploy tokens</strong></td>
+                <td>Still exposes Git SSH and static Deploy Tokens (<code>efdt_</code>) alongside OAuth/JWT</td>
+                <td><span class="badge badge-yes">Federated PoP</span> Short-lived, workload-bound OIDC/Biscuit assertions and canonical BLAKE3 tested-tree receipts replacing static tokens and persistent SSH</td>
+              </tr>
+              <tr>
+                <td><strong>5. Enterprise secret separation</strong></td>
+                <td>Git, CI, OCI registry, Pages, and repo secrets live inside one BEAM trust domain</td>
+                <td><span class="badge badge-yes">Secret-Free Forge</span> Forge stays a Capability CA; production, cloud, and LLM secrets remain outside in dedicated enterprise vaults &amp; verifiers (Infisical, NixCI, AWS, Stripe/OpenRouter)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="verdict">
+        <h2><span class="sec-num">04</span>Bottom Line</h2>
+        <div class="callout teal">
+          <span class="callout-label">Assessment</span>
+          <p><strong>Enki Forge is serious, craft-driven engineering</strong>—one of the strongest open-source validations that default air-gapped MicroVM CI, outbound-HTTPS BYO runners, and sovereign zero-bloat ops can ship cleanly together. Where our Workspace-Native Forge moves past it is the jump from <em>sovereign batch-CI Git forge</em> to <strong>interactive forkable CoW workspaces, compromised-internal-writer defense (external boundary proxies + M-of-N release quorums), and four-principal hardware-PoP delegation</strong>.</p>
+        </div>
+      </section>
+
+      <nav class="page-nav" aria-label="Page navigation">
+        <a href="./index.html">
+          <span class="page-nav-dir">&larr; Back to Index</span>
+          <span class="page-nav-title">All Field Notes</span>
+        </a>
+        <a class="next" href="./codespaces-and-homelab-trap.html">
+          <span class="page-nav-dir">Next: Field Note 02 &rarr;</span>
+          <span class="page-nav-title">Codespaces &amp; The Homelab Trap</span>
+        </a>
+      </nav>
+
+      <footer>
+        <span>The Workspace-Native Forge &middot; Field Notes</span>
+        <span><a href="../index.html">Overview</a> &middot; <a href="./index.html">Field Notes</a> &middot; <a href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">GitHub</a></span>
+      </footer>
+    </article>
+  </div>
+
+  <script src="../site.js"></script>
+</body>
+</html>

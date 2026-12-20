@@ -39,7 +39,13 @@ To welcome high-level readers without sacrificing engineering depth, the site se
    - Friendly comparison with **Entire (`@goentire`)** and **Replit**, including the **four consequential seams** that remain when buying a code host and sandbox/CI provider separately
    - **Part 6 — Formal Technical Reference:** Unbundling SSH’s six jobs, formal Security & Correctness Invariants, engineering sharp edges, and the Ecosystem Lineage table
 
-5. **[Embedded Multi-Agent Deliberation Archive (`docs/discussions/`)](./docs/discussions/README.md)**
+5. **[Field Notes / Blog (`blog/index.html`)](https://deepwatrcreatur.github.io/next-gen-code-forge/blog/index.html)** *(Timely reviews, incident autopsies & ecosystem comparisons)*
+   - **01 — Enki Forge Review:** Sovereign air-gapped MicroVM CI (`beam_microvm`, outbound-HTTPS runners, repo-scoped MCP) and the five gaps beyond batch runners
+   - **02 — Why GitHub Codespaces Never Became the Workspace-Native Forge:** Plus how homelab trust shortcuts (`Rune 1.4`, `devsky.cloud`, flat tailnets) trap dev tools—and how 2026 clean-sheet Boundary + `rcarmo/rexweb` escapes the trap
+   - **03 — The December 2026 Developer-Security Inflection:** 1Password’s RCA & Linux deprecation, Vite `CVE-2026-140097`, macOS `securityd`, Anthropic’s sandbox clarification, DPoP, and `SSHush`
+   - **04 — Who Owns Agent Identity?:** Stripe + OpenRouter, WorkOS Agent Auth, Cloudflare Sandboxes, Entire MCP, and the four-layer division of labor
+
+6. **[Embedded Multi-Agent Deliberation Archive (`docs/discussions/`)](./docs/discussions/README.md)**
    - **[Discussion 01](./docs/discussions/01-architecture-and-essential-vs-opinionated-review.md):** Full 2-round, 5-seat `agent-roundtable` review (Codex CLI, Claude CLI, DeepSeek API, GitHub Copilot CLI, and Antigravity/Gemini) documenting genuine convergence, technical corrections, and preserved dissents.
 
 ---
@@ -50,5 +56,6 @@ To welcome high-level readers without sacrificing engineering depth, the site se
 - [`identity-and-social-graph.html`](./identity-and-social-graph.html) — Deep Dive 01
 - [`supply-chain-and-ci.html`](./supply-chain-and-ci.html) — Deep Dive 02
 - [`scale-and-skeptics.html`](./scale-and-skeptics.html) — Deep Dive 03
+- [`blog/`](./blog/index.html) — Field Notes index and four topical essays
 - [`styles.css`](./styles.css) & [`site.js`](./site.js) — Shared editorial styling, dark/light theme persistence, progress bar, and ToC scroll-spy
 - [`.nojekyll`](./.nojekyll) — Direct static deployment on GitHub Pages

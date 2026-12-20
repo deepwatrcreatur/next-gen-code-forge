@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The December 2026 Developer-Security Inflection — Field Notes | The Workspace-Native Forge</title>
+  <meta name="description" content="Field Note 03: Synthesizing 1Password’s RCA and corporate Linux deprecation, Vite CVE-2026-140097, macOS securityd, Chrome CVE-2026-155242, Anthropic’s sandbox clarification, hardware DPoP, and SSHush." />
+  <link rel="stylesheet" href="../styles.css" />
+</head>
+<body>
+  <div class="progress-bar" id="progressBar" aria-hidden="true"></div>
+
+  <nav class="topbar" aria-label="Primary">
+    <div class="topbar-inner">
+      <a class="brand" href="../index.html">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>The Workspace-Native Forge</span>
+      </a>
+      <div class="nav-links">
+        <a class="topbar-link" href="../index.html">Overview</a>
+        <a class="topbar-link" href="../identity-and-social-graph.html">Identity &amp; Governance</a>
+        <a class="topbar-link" href="../supply-chain-and-ci.html">Security &amp; Supply Chain</a>
+        <a class="topbar-link" href="../scale-and-skeptics.html">Technical Deep Dive</a>
+        <a class="topbar-link current" href="./index.html">Field Notes</a>
+      </div>
+      <div class="topbar-actions">
+        <a class="topbar-link" href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">GitHub</a>
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle color theme">Theme</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="page-grid" id="top">
+    <aside class="toc" aria-label="Table of contents">
+      <p class="toc-title">On This Page</p>
+      <ol>
+        <li><a href="#one-week">1. Six Signals in One Week</a></li>
+        <li><a href="#linux-ban">2. The Corporate Linux Ban Debate</a></li>
+        <li><a href="#dpop-sshush">3. Hardware DPoP &amp; SSHush</a></li>
+        <li><a href="#exit">4. The Only Durable Exit</a></li>
+      </ol>
+      <hr class="toc-divider" />
+      <p class="toc-title">More Field Notes</p>
+      <ul class="toc-companion">
+        <li><a href="./index.html">&larr; All Field Notes</a></li>
+        <li><a href="./enki-forge-review.html">01 · Enki Forge Review</a></li>
+        <li><a href="./codespaces-and-homelab-trap.html">02 · Codespaces &amp; Homelab Trap</a></li>
+        <li><a href="./four-layer-agent-identity-map.html">04 · Who Owns Agent Identity? &rarr;</a></li>
+      </ul>
+    </aside>
+
+    <article>
+      <header>
+        <p class="breadcrumb"><a href="../index.html">The Workspace-Native Forge</a> / <a href="./index.html">Field Notes</a> / 03</p>
+        <p class="kicker">Field Note 03 &middot; Incident Synthesis</p>
+        <h1>The December 2026 Developer-Security Inflection: 1Password, Vite <code>CVE-2026-140097</code>, <code>SSHush</code>, and Why Banning Linux Laptops Is a Band-Aid</h1>
+        <p class="subtitle">In a single seven-day span in December 2026, six independent disclosures exposed the same structural failure: developer workstations still hold ambient authority over source code, AI logins, and production releases.</p>
+        <div class="meta">
+          <span>December 19, 2026</span>
+          <span>&middot;</span>
+          <span>6 min read</span>
+        </div>
+        <div class="meta-tags">
+          <span class="tag">1password-rca</span>
+          <span class="tag">cve-2026-140097</span>
+          <span class="tag">dpop</span>
+          <span class="tag">sshush</span>
+          <span class="tag">macos-securityd</span>
+        </div>
+      </header>
+
+      <section id="one-week">
+        <h2><span class="sec-num">01</span>Six Independent Signals in One Week</h2>
+        <p>Skeptics sometimes ask whether developer-workstation and CI supply-chain security is overblown outside tightly regulated banks. The week of December 11–19, 2026 answered that question with six concrete disclosures:</p>
+        <ol>
+          <li><strong>Anthropic’s sandbox clarification (Dec 11):</strong> Anthropic’s Claude Code team (<a href="https://x.com/lydiahallie/status/2131464844360716666" target="_blank" rel="noopener"><code>@lydiahallie</code></a> / <a href="https://code.claude.com/docs/en/sandboxing" target="_blank" rel="noopener">sandboxing docs</a>) explicitly stated that an agent CLI’s built-in sandbox is a <em>“safety net, not a security boundary”</em>—hooks, MCP servers, and native file tools bypass it, requiring real container or VM isolation.</li>
+          <li><strong>macOS <code>securityd</code> System keychain bypass (fixed Dec 14):</strong> Nicolas Seriot (<a href="https://seriot.ch/security/macos_securityd_system.html" target="_blank" rel="noopener">technical write-up</a>) demonstrated that a legacy CSSM bug let any local process—<em>including sandboxed callers</em>—extract the <code>/Library/Keychains/System.keychain</code> master key without a prompt, decrypting VPN/Wi-Fi passwords, Active Directory creds, MDM keys, and 802.1X client certs. (Importantly, modern Data Protection / iCloud Keychain and Secure Enclave hardware keys were <em>not</em> affected, contrary to social-media exaggeration—but it starkly proved that host-OS process sandboxes share a huge local daemon attack surface.)</li>
+          <li><strong>GitHub CLI expiring tokens &amp; Malte Ubl’s DPoP warning (Dec 16–17):</strong> GitHub CLI 2.108 switched new OAuth logins to expiring access tokens, and Vercel CTO Malte Ubl (<a href="https://x.com/cramforce/status/2133574564630372807" target="_blank" rel="noopener"><code>@cramforce</code></a>) immediately noted the remaining hole: malware on the device can still steal the long-lived bearer refresh token until local CLIs migrate to hardware-backed <strong>DPoP (RFC 9449)</strong>.</li>
+          <li><strong>1Password’s November 2026 RCA &amp; technical analysis (Dec 17):</strong> <a href="https://1password.com/blog/security-incident-root-cause-remediation-nov-2026" target="_blank" rel="noopener">1Password’s candid RCA</a> and <a href="https://1password.com/blog/security-incident-technical-analysis-nov-2026" target="_blank" rel="noopener">technical analysis</a> traced an entire five-link chain: a fake-recruiter coding challenge on a personal laptop &rarr; SSH pivot into a partially managed corporate Linux laptop &rarr; stolen <code>gh</code> OAuth token &rarr; unprotected <code>audit-*</code> branch printing repo-level CI secrets &rarr; unreviewed release tag deploying a rogue backend service for 24 minutes—with <code>OpenCode</code> user agents and verbose commit messages supporting the plausibility of AI-assisted exploitation. 1Password’s zero-knowledge vault math held completely, yet as <a href="https://x.com/_MG_/status/2133698276251902431" target="_blank" rel="noopener"><code>@_MG_</code></a> noted, client-side encryption is ultimately only as strong as the software release pipeline.</li>
+          <li><strong>Vite dev-server RCE <code>CVE-2026-140097</code> (CISA KEV, Dec 17):</strong> An actively exploited CVSS 9.1 RCE on network-exposed Vite dev servers (<code>--host</code> / <code>0.0.0.0</code>) deployed in-memory backdoors (<code>/_sw_rpc</code>) specifically harvesting <strong>Claude Code (including copies in macOS Keychain)</strong>, <strong>Codex</strong>, and <strong>Antigravity/Gemini CLI</strong> tokens alongside <code>.env</code>, cloud configs, and <code>~/.ssh/authorized_keys</code> persistence.</li>
+          <li><strong>Chrome <code>CVE-2026-155242</code> (Dec 18):</strong> A CVSS 9.6 FileAPI Use-After-Free browser sandbox escape—one of nine Chrome C++ memory bugs found in one cycle by Anthropic researcher Xinyang Ge with AI assistance—underscoring that AI is accelerating <em>both</em> vulnerability discovery and post-compromise exploitation.</li>
+        </ol>
+      </section>
+
+      <section id="linux-ban">
+        <h2><span class="sec-num">02</span>Was Banning Corporate Linux Laptops Rational—or a Strategic Dead End?</h2>
+        <p>1Password’s decision to <em>“fully deprecate the internal use of Linux corporate devices”</em> triggered fierce debate across engineering circles. Looking at it without tribalism, the decision is <strong>both tactically rational today and a strategic dead end tomorrow</strong>:</p>
+        <ul>
+          <li><strong>The CISO steelman (why it’s rational in today’s broken ecosystem):</strong> When ~90–95% of engineers use macOS with uniform Apple Business Manager + Jamf + CrowdStrike + Secure Enclave attestation, the remaining 5% on diverse Linux laptops either consume disproportionate IT security headcount or quietly decay into “partially managed” exceptions. As long as developer laptops remain high-trust anchors holding live repo tokens, eliminating an under-monitored OS exception is defensible short-term risk reduction.</li>
+          <li><strong>Why it fails as a durable strategy:</strong> Literally none of the 1Password failure links—fake interview malware, inbound SSH, stealable bearer <code>gh</code> tokens, GitHub’s repo-secrets-on-unreviewed-branches default, or unprotected deploy tags—were Linux-specific. Worse, the same week proved that macOS Keychain and macOS process sandboxes are themselves exposed whenever untrusted dev servers (<code>vite</code>) or legacy daemons (<code>securityd</code>) share a workstation with ambient credentials. And because production still runs on Linux, banning Linux laptops merely pushes systems engineers into local Linux VMs or hidden cloud boxes while leaving ambient workstation authority intact.</li>
+        </ul>
+      </section>
+
+      <section id="dpop-sshush">
+        <h2><span class="sec-num">03</span>What Client-Side Hardening Fixes—and Where It Stops</h2>
+        <p>Two genuine bright spots emerged alongside the bad news, and understanding their exact boundaries clarifies the full defense stack:</p>
+        <ul>
+          <li><strong>Hardware-backed DPoP (RFC 9449):</strong> Binding OAuth access and refresh tokens to non-exportable Secure Enclave / TPM / FIDO2 keys kills <em>off-box credential replay</em>—making stolen token strings worthless on attacker servers. By contrast, simply moving static bearer secrets into OS keyrings or declarative <code>.env</code> wrappers (like <code>secretspec.dev</code>) improves repo hygiene without stopping local malware from reading and replaying the resolved token.</li>
+          <li><strong>Policy-aware local SSH agents like <a href="https://sshu.sh" target="_blank" rel="noopener"><code>SSHush</code></a> (<a href="https://x.com/theozero/status/2134332722974003429" target="_blank" rel="noopener"><code>@theozero</code></a>):</strong> By inspecting the full macOS process ancestry, code signers, pinned host key, and exact repository before prompting for Touch ID—and supporting non-exportable Secure Enclave and YubiKey PIV keys—<code>SSHush</code> directly addresses the <em>“blind YubiKey blink”</em> problem for developers running Claude Code or Codex locally on macOS today.</li>
+        </ul>
+        <p>Yet both hardware DPoP and <code>SSHush</code> remain <strong>client-side controls</strong>: neither isolates untrusted dev servers/<code>postinstall</code> scripts from host memory, neither scales to 50 headless parallel agents, and neither stops a compromised single developer account from abusing unprotected CI tags or repo-level secrets on the server.</p>
+      </section>
+
+      <section id="exit">
+        <h2><span class="sec-num">04</span>The Only Durable Exit: De-Privilege Every Laptop</h2>
+        <div class="callout amber">
+          <span class="callout-label">Core Takeaway</span>
+          <p>You cannot MDM, EDR, or ban-Linux your way out of ambient developer-laptop authority. The real exit is inverting the trust model: <strong>treat every developer laptop (Mac, Windows, or Linux) as a thin hardware-PoP client</strong>, run untrusted builds and AI agents inside <strong>standardized, zero-<code>sshd</code> disposable Linux CoW MicroVMs</strong> (with network-reachable preview servers isolated in <strong>separate read-only snapshot VMs</strong>), keep raw secrets behind <strong>external boundary proxies</strong>, and require <strong>independent M-of-N human approval over signed BLAKE3 tested-tree digests</strong> before anything touches production.</p>
+        </div>
+      </section>
+
+      <nav class="page-nav" aria-label="Page navigation">
+        <a href="./codespaces-and-homelab-trap.html">
+          <span class="page-nav-dir">&larr; Previous: Field Note 02</span>
+          <span class="page-nav-title">Codespaces &amp; The Homelab Trap</span>
+        </a>
+        <a class="next" href="./four-layer-agent-identity-map.html">
+          <span class="page-nav-dir">Next: Field Note 04 &rarr;</span>
+          <span class="page-nav-title">Who Owns Agent Identity?</span>
+        </a>
+      </nav>
+
+      <footer>
+        <span>The Workspace-Native Forge &middot; Field Notes</span>
+        <span><a href="../index.html">Overview</a> &middot; <a href="./index.html">Field Notes</a> &middot; <a href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">GitHub</a></span>
+      </footer>
+    </article>
+  </div>
+
+  <script src="../site.js"></script>
+</body>
+</html>
