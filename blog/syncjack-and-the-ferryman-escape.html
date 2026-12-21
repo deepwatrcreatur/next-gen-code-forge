@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SyncJack (CVE-2026-138002) and the “Ferryman Escape” — Field Notes | The Workspace-Native Forge</title>
+  <meta name="description" content="Field Note 05: Autopsy of CodeAnt AI’s SyncJack disclosure against Sysbox and Daytona—why multi-tenant agent clouds collapse across four seams, and how to audit our own Ferryman surfaces in a MicroVM forge." />
+  <link rel="stylesheet" href="../styles.css" />
+</head>
+<body>
+  <div class="progress-bar" id="progressBar" aria-hidden="true"></div>
+
+  <nav class="topbar" aria-label="Primary">
+    <div class="topbar-inner">
+      <a class="brand" href="../index.html">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>The Workspace-Native Forge</span>
+      </a>
+      <div class="nav-links">
+        <a class="topbar-link" href="../index.html">Overview</a>
+        <a class="topbar-link" href="../identity-and-social-graph.html">Identity &amp; Governance</a>
+        <a class="topbar-link" href="../supply-chain-and-ci.html">Security &amp; Supply Chain</a>
+        <a class="topbar-link" href="../scale-and-skeptics.html">Technical Deep Dive</a>
+        <a class="topbar-link current" href="./index.html">Field Notes</a>
+      </div>
+      <div class="topbar-actions">
+        <a class="topbar-link" href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">GitHub</a>
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle color theme">Theme</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="page-grid" id="top">
+    <aside class="toc" aria-label="Table of contents">
+      <p class="toc-title">On This Page</p>
+      <ol>
+        <li><a href="#what-happened">1. What SyncJack Actually Broke</a></li>
+        <li><a href="#four-seams">2. Four-Seam Blast Radius</a></li>
+        <li><a href="#forge-mapping">3. Mapping to Forge Invariants</a></li>
+        <li><a href="#self-audit">4. Auditing Our Own Ferrymen</a></li>
+      </ol>
+      <hr class="toc-divider" />
+      <p class="toc-title">More Field Notes</p>
+      <ul class="toc-companion">
+        <li><a href="./index.html">&larr; All Field Notes</a></li>
+        <li><a href="./enki-forge-review.html">01 · Enki Forge Review</a></li>
+        <li><a href="./codespaces-and-homelab-trap.html">02 · Codespaces &amp; Homelab Trap</a></li>
+        <li><a href="./december-2026-security-inflection.html">03 · Dec 2026 Security Inflection</a></li>
+        <li><a href="./four-layer-agent-identity-map.html">04 · Who Owns Agent Identity?</a></li>
+      </ul>
+    </aside>
+
+    <article>
+      <header>
+        <p class="breadcrumb"><a href="../index.html">The Workspace-Native Forge</a> / <a href="./index.html">Field Notes</a> / 05</p>
+        <p class="kicker">Field Note 05 &middot; Sandbox Isolation &amp; Host-Boundary Autopsy</p>
+        <h1>SyncJack (<code>CVE-2026-138002</code>) and the “Ferryman Escape”: Four Seams in Multi-Tenant Agent Sandboxes—and Auditing Our Own Ferrymen</h1>
+        <p class="subtitle">In December 2026, CodeAnt AI published a root-on-runner chain against Sysbox and Daytona that needed zero kernel exploits and zero <code>--privileged</code> flags. Beyond validating MicroVMs and external secret proxies, the “Ferryman Escape” class exposes boundary surfaces every workspace forge—including ours—must harden deliberately.</p>
+        <div class="meta">
+          <span>December 21, 2026</span>
+          <span>&middot;</span>
+          <span>7 min read</span>
+        </div>
+        <div class="meta-tags">
+          <span class="tag">syncjack</span>
+          <span class="tag">cve-2026-138002</span>
+          <span class="tag">sysbox</span>
+          <span class="tag">daytona</span>
+          <span class="tag">ferryman-escape</span>
+          <span class="tag">microvms</span>
+        </div>
+      </header>
+
+      <section id="what-happened">
+        <h2><span class="sec-num">01</span>What SyncJack Actually Broke (and Fair Credit)</h2>
+        <p>On December 20–21, 2026, CodeAnt AI (<a href="https://x.com/amartya_jha_/status/2135026185809863039" target="_blank" rel="noopener"><code>@amartya_jha_</code></a>; <a href="https://codeant.ai/security-research/syncjack-daytona-sysbox-container-escape" target="_blank" rel="noopener">primary writeup</a>) published <strong>SyncJack</strong>, chaining two Sysbox bugs into host root across eight production Daytona runners—seven regional CPU runners and an 8&times; H100 GPU node—starting from a single ordinary paid account:</p>
+        <ul>
+          <li><strong>Bug 1 — Symlink sync-out to host root (<code>CVE-2026-138002</code> / <code>GHSA-x9jv-fw95-9w3q</code>):</strong> To let an inner Docker daemon run without <code>--privileged</code>, Sysbox’s host-root daemon (<code>sysbox-mgr</code>) copies each container’s <code>/var/lib/docker</code> volume in on start and back out on stop using <code>rsync --delete</code>. Under default <code>allow-immutable-unmounts=true</code>, container root ran <code>unshare -m</code>, unmounted <code>/var/lib/docker</code>, planted a symlink to host <code>/usr/local/sbin</code>, and left a fake <code>rsync</code> binary inside the volume beforehand. At stop time, <code>sysbox-mgr</code> checked the path with <code>os.Stat</code> (which follows symlinks) and ran <code>rsync --delete</code> directly into host <code>/usr/local/sbin</code>. Because <code>sysbox-mgr</code> invoked <code>exec.Command("rsync", ...)</code> by bare name and systemd’s default <code>PATH</code> searches <code>/usr/local/sbin</code> before <code>/usr/bin</code>, the very next lifecycle sync executed the attacker’s binary as host UID 0. No kernel bug, no <code>--privileged</code>, no race condition.</li>
+          <li><strong>Bug 2 — Image <code>data-root</code> path traversal (<code>GHSA-29f3-v999-h2q5</code>):</strong> A two-line Dockerfile setting <code>"data-root": "/../../../../../../../../etc/&lt;host-dir&gt;"</code> inside <code>/etc/docker/daemon.json</code> was read by <code>sysbox-runc</code>’s line scanner and joined by <code>sysbox-mgr</code> via <code>filepath.Join</code> without checking rootfs containment. At container creation—even with <code>--disable-inner-image-preload</code> and <em>with zero escape required</em>—sync-in copied arbitrary host directories (including Daytona’s <code>runner.env</code>) straight into the sandbox.</li>
+        </ul>
+        <p><strong>Fairness and patch status (as of Dec 21, 2026):</strong> Credit belongs on both sides of the disclosure. Daytona’s CISO responded in 27 minutes on October 2, 2026 (having already spotted <code>/usr/bin</code> wiped on five EU runners during September 26 testing and filed an upstream Sysbox report on September 29) and shipped a production hotfix in three days (October 5). Upstream fixes shipped in <strong>Sysbox CE 0.7.2</strong>, <strong>Sysbox EE 0.7.10</strong>, and <strong>Docker Desktop 4.101.0</strong> (co-reported independently by multiple researchers). Notably, CodeAnt’s writeup flags two residual hardening items upstream: the symlink check and subsequent <code>rsync</code> are not yet atomic via <code>openat2(..., RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS)</code>, and <code>sysbox-mgr</code> still resolves <code>rsync</code> via bare name rather than an absolute binary path.</p>
+
+        <div class="callout amber">
+          <span class="callout-label">The “Ferryman Escape” Pattern</span>
+          <p>CodeAnt’s sharpest contribution isn’t merely another container CVE—it is naming the architectural bug class: <strong>every sandbox has a ferryman</strong>, a privileged host process responsible for carrying bytes, volumes, snapshots, or metadata across the isolation wall. The guest never needs to break the kernel if it can trick the host’s own ferryman into reading or writing outside its lane.</p>
+        </div>
+      </section>
+
+      <section id="four-seams">
+        <h2><span class="sec-num">02</span>Why One Container Bug Became a Region-Wide Collapse</h2>
+        <p>On a single-tenant developer laptop, <code>CVE-2026-138002</code> earns a fair CVSS 4.0 score of 7.1. What turned it into an existential incident on a multi-tenant agent cloud was not Sysbox alone, but <strong>four compounding architectural seams</strong> sitting behind the runner boundary:</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Amplification Seam</th>
+                <th>What Failed on Daytona (Oct 2026)</th>
+                <th>Blast Radius Created</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1. Shared host daemon + multi-tenant density</strong></td>
+                <td>User-namespace containers (Sysbox) shared a host-root <code>rsync</code> sync daemon across 100+ customer orgs per runner</td>
+                <td>One stop/start cycle yielded host root on 7 CPU runners; every co-tenant sandbox was one <code>docker exec</code> away (researchers entered none)</td>
+              </tr>
+              <tr>
+                <td><strong>2. Control-plane-only policy + unscoped runner API</strong></td>
+                <td>GPU sandboxes were ephemeral only in the central API; Bug 2 leaked the runner’s <code>API_TOKEN</code>, which the runner’s own API accepted directly with no org scoping</td>
+                <td>Bypassed the central control plane to launch a non-ephemeral GPU sandbox, reopening Bug 1 for root on an 8&times; H100 node serving global GPU tenants</td>
+              </tr>
+              <tr>
+                <td><strong>3. Ambient plaintext secrets in a regional job feed</strong></td>
+                <td>Customers passed raw API keys/passwords into sandbox env vars; the control plane persisted them in a region-wide job feed readable by any runner token</td>
+                <td>~7 weeks of plaintext customer env vars, emails, org names, per-sandbox daemon credentials, and Dockerfiles across tens of thousands of jobs (scope verified via metadata only)</td>
+              </tr>
+              <tr>
+                <td><strong>4. Fleet-wide mutable snapshot &amp; build credentials</strong></td>
+                <td>100+ runners shared one registry credential with <code>pull/push/delete</code> across all customer snapshots/backups, plus shared AWS build-bucket R/W keys</td>
+                <td>Any compromised runner could silently backdoor another customer’s saved snapshot for execution on its next boot</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="forge-mapping">
+        <h2><span class="sec-num">03</span>How SyncJack Maps Onto The Workspace-Native Forge</h2>
+        <p>Each of those four seams corresponds directly to an invariant already locked in <a href="../supply-chain-and-ci.html">Deep Dive 02</a> and <a href="../scale-and-skeptics.html">Deep Dive 03</a>—and shows why bolting isolated sandboxes onto legacy credential and control-plane patterns fails under pressure:</p>
+        <ol>
+          <li><strong>Hardware-virtualized MicroVMs over user-namespace containers:</strong> Sysbox’s promise—<em>“runs as root inside the sandbox without affecting the runner”</em>—relied on Linux user namespaces plus a privileged host daemon traversing guest-controlled paths. Hardware-virtualized MicroVMs (Firecracker / Cloud Hypervisor) presenting opaque block devices remove host-side container filesystem sync daemons from the trusted computing base.</li>
+          <li><strong>Zero ambient secrets in sandboxes <em>or</em> control-plane job queues:</strong> Even had Bug 1 never existed, Bug 2 alone leaked <code>runner.env</code> without an escape—and the real prize was seven weeks of plaintext customer secrets sitting in the regional job feed. Keeping raw credentials strictly behind external boundary proxies (<code>iron-proxy</code>, Infisical <em>Agent Vault</em>, or proposed Stripe/OpenRouter rails) with short-lived, Proof-of-Possession grants ensures neither guest memory nor job-dispatch queues ever hold long-lived customer secrets.</li>
+          <li><strong>Cryptographically attenuated worker leases (never control-plane-only rules):</strong> Daytona’s GPU ephemerality rule vanished the moment the runner’s local API was called directly. Under our Boundary-inspired outbound-only worker model, workers expose no internet-facing privileged API guarded by static org-less tokens; constraints like <code>ephemeral=true</code>, single-tenant scope, and TTL travel inside signed Biscuit/PoP capabilities enforced locally at the worker.</li>
+          <li><strong>Content-addressed immutable baselines + <em>forge-distrusts-host</em> storage scopes:</strong> Never give execution runners a shared fleet credential with <code>push/delete</code> over other tenants’ snapshots. Content-addressed baselines (<code>iroh-blobs</code> / BLAKE3 / Nix digests) make silent in-place snapshot overwrites cryptographically detectable, and Tier-1/Tier-2 workers receive only single-lease, append-only artifact credentials scoped to their own task.</li>
+          <li><strong>Never parse untrusted workspace metadata as host:</strong> Bug 2 weaponized host-side parsing of guest-supplied <code>/etc/docker/daemon.json</code> before a single line of user code executed—reinforcing our <a href="../supply-chain-and-ci.html#threat-matrix">Poisoned Workspace Fork</a> rule that host processes must never interpret untrusted guest files (<code>daemon.json</code>, <code>.git/hooks</code>, <code>direnv</code>, symlinks, or build caches) with host authority.</li>
+        </ol>
+      </section>
+
+      <section id="self-audit">
+        <h2><span class="sec-num">04</span>Turning the Lens Inward: Auditing Our Own Ferrymen</h2>
+        <p>The worst takeaway from SyncJack would be smugness—assuming <em>“we use Firecracker MicroVMs, so Ferryman Escapes can’t happen to us.”</em> That is false. Every MicroVM forge still moves bytes across the guest/host boundary for snapshots, diffs, terminals, and attestations. SyncJack sharpens four concrete engineering rules for our own design:</p>
+
+        <ul>
+          <li><strong>Default to opaque block-level CoW images—not host-walked <code>virtio-fs</code>—for untrusted multi-tenant tiers:</strong> In <a href="../scale-and-skeptics.html">Deep Dive 03</a>, we note both reflinked raw disk images (Firecracker) and Btrfs subvolumes over <code>virtio-fs</code> (Cloud Hypervisor). If any host-privileged daemon walks a guest-writable Btrfs subvolume to sync snapshots, tar artifacts, or compute diffs, <strong>that daemon is a Ferryman</strong> exposed to symlinks, hardlinks, <code>..</code> traversals, and device nodes. Multi-tenant and untrusted workloads should default strictly to opaque CoW block images (reflinked raw images, <code>dm-thin</code>, or ZVOLs); where directory sharing is ever used on trusted single-tenant hosts, host operations must run unprivileged using <code>openat2(RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS)</code> with zero shell or <code>PATH</code> lookups.</li>
+          <li><strong>Do not make the external attester a Ferryman:</strong> Our <a href="../supply-chain-and-ci.html#threat-matrix">Threat Matrix</a> requires that an external host—never the untrusted guest—computes the BLAKE3 tested-tree attestation. SyncJack exposes a subtle trap: if the host runs <code>mount -o ro</code> on an untrusted guest ext4 image inside the host kernel (exposing host kernel filesystem-parser CVEs) or walks guest directories as root to hash the repo, <strong>attestation itself becomes a host-escape vector</strong>. The clean implementation computes tested-tree digests either from narrow, unprivileged VCS object streams pushed out of the guest (<code>git</code>/<code>jj</code> packs verified by an unprivileged verifier) or inside a stateless, unprivileged, zero-secret <em>reader MicroVM</em>—never by mounting an untrusted guest disk directly on the host kernel.</li>
+          <li><strong>Keep terminal and preview adapters inside the guest boundary:</strong> Running an open PTY adapter such as <code>rexweb</code> <em>inside</em> each disposable MicroVM behind an outbound gateway (and isolating read-only previews in separate VMs) avoids inventing a host-root daemon that reaches into guest filesystems or sockets.</li>
+          <li><strong>Eliminate ambient host runner config files and bare binary lookups:</strong> Any host worker agent should run under strict least privilege with locked absolute binary paths, systemd sandboxing, and memory-only short-lived mTLS/PoP leases—never an all-powerful regional <code>runner.env</code> file readable on disk.</li>
+        </ul>
+
+        <div class="callout teal">
+          <span class="callout-label">Bottom Line</span>
+          <p>SyncJack confirms that <strong>isolation is only half of sandbox security</strong>. Even a solid runtime fails catastrophically when a privileged host ferryman crosses into guest-controlled paths, when control-plane rules are not attenuated into worker tokens, or when one compromised runner can read seven weeks of plaintext customer secrets and overwrite every tenant’s saved snapshots. Hardening both the runtime boundary <em>and</em> every ferryman that touches it is non-negotiable.</p>
+        </div>
+      </section>
+
+      <nav class="page-nav" aria-label="Page navigation">
+        <a href="./four-layer-agent-identity-map.html">
+          <span class="page-nav-dir">&larr; Previous: Field Note 04</span>
+          <span class="page-nav-title">Who Owns Agent Identity?</span>
+        </a>
+        <a class="next" href="../supply-chain-and-ci.html#threat-matrix">
+          <span class="page-nav-dir">Related Monograph Section &rarr;</span>
+          <span class="page-nav-title">Threat &amp; Failure-Mode Matrix</span>
+        </a>
+      </nav>
+
+      <footer>
+        <span>The Workspace-Native Forge &middot; Field Notes</span>
+        <span><a href="../index.html">Overview</a> &middot; <a href="./index.html">Field Notes</a> &middot; <a href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">GitHub</a></span>
+      </footer>
+    </article>
+  </div>
+
+  <script src="../site.js"></script>
+</body>
+</html>

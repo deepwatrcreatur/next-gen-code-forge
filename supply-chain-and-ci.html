@@ -124,6 +124,11 @@
                 <td>Confused-deputy proxy abuse, false test reports from an untrusted guest, and exfiltration via PTY logs — mitigated by operation-level proxy policy, clean release reproduction, and log redaction</td>
               </tr>
               <tr>
+                <td><strong>Host-side “Ferryman” daemon / snapshot-sync escape</strong></td>
+                <td>Opaque block-level CoW images (no host-root <code>rsync</code> walking guest directories); zero ambient customer secrets in job feeds; content-addressed immutable baselines with single-lease worker credentials</td>
+                <td>Any host process crossing into guest state (e.g., <code>virtio-fs</code> sync or host-kernel <code>mount -o ro</code> for external attestation) is a host-escape surface (see <a href="./blog/syncjack-and-the-ferryman-escape.html">Field Note 05: SyncJack</a>) — mitigated by opaque CoW block devices, unprivileged VCS-stream or stateless reader-MicroVM digest verification, <code>openat2</code> confinement where paths are ever touched, and attenuated worker capabilities</td>
+              </tr>
+              <tr>
                 <td><strong>Network partition after human offboarding</strong></td>
                 <td>Online checks enforce revocation immediately; new sessions, external secrets, and merges fail closed; open streams terminate on lease expiry</td>
                 <td>Already-issued short-lived capabilities remain usable locally until TTL expiry — bounded explicitly by <code>TTL + max staleness</code> policy</td>
