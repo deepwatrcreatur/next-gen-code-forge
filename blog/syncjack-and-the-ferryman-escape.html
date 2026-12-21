@@ -36,7 +36,7 @@
       <ol>
         <li><a href="#what-happened">1. What SyncJack Actually Broke</a></li>
         <li><a href="#four-seams">2. Four-Seam Blast Radius</a></li>
-        <li><a href="#forge-mapping">3. Mapping to Forge Invariants</a></li>
+        <li><a href="#forge-mapping">3. Would Our Forge Prevent It?</a></li>
         <li><a href="#self-audit">4. Auditing Our Own Ferrymen</a></li>
       </ol>
       <hr class="toc-divider" />
@@ -97,6 +97,7 @@
                 <th>Amplification Seam</th>
                 <th>What Failed on Daytona (Oct 2026)</th>
                 <th>Blast Radius Created</th>
+                <th>How Our Forge Blocks It</th>
               </tr>
             </thead>
             <tbody>
@@ -104,21 +105,25 @@
                 <td><strong>1. Shared host daemon + multi-tenant density</strong></td>
                 <td>User-namespace containers (Sysbox) shared a host-root <code>rsync</code> sync daemon across 100+ customer orgs per runner</td>
                 <td>One stop/start cycle yielded host root on 7 CPU runners; every co-tenant sandbox was one <code>docker exec</code> away (researchers entered none)</td>
+                <td><span class="badge badge-yes">Front-Door Block</span> Hardware-virtualized MicroVMs + opaque CoW block images remove host-root filesystem sync daemons and shared host kernels</td>
               </tr>
               <tr>
                 <td><strong>2. Control-plane-only policy + unscoped runner API</strong></td>
                 <td>GPU sandboxes were ephemeral only in the central API; Bug 2 leaked the runner’s <code>API_TOKEN</code>, which the runner’s own API accepted directly with no org scoping</td>
                 <td>Bypassed the central control plane to launch a non-ephemeral GPU sandbox, reopening Bug 1 for root on an 8&times; H100 node serving global GPU tenants</td>
+                <td><span class="badge badge-yes">Local Enforcement</span> Outbound-only workers (no public runner API) verify cryptographically attenuated Biscuit/PoP leases locally (<code>ephemeral=true</code>, single org, short TTL)</td>
               </tr>
               <tr>
                 <td><strong>3. Ambient plaintext secrets in a regional job feed</strong></td>
                 <td>Customers passed raw API keys/passwords into sandbox env vars; the control plane persisted them in a region-wide job feed readable by any runner token</td>
                 <td>~7 weeks of plaintext customer env vars, emails, org names, per-sandbox daemon credentials, and Dockerfiles across tens of thousands of jobs (scope verified via metadata only)</td>
+                <td><span class="badge badge-yes">Zero Ambient Secrets</span> Raw customer credentials stay behind external boundary proxies (<code>iron-proxy</code> / Infisical <em>Agent Vault</em>)—never in sandbox env vars or control-plane job queues</td>
               </tr>
               <tr>
                 <td><strong>4. Fleet-wide mutable snapshot &amp; build credentials</strong></td>
                 <td>100+ runners shared one registry credential with <code>pull/push/delete</code> across all customer snapshots/backups, plus shared AWS build-bucket R/W keys</td>
                 <td>Any compromised runner could silently backdoor another customer’s saved snapshot for execution on its next boot</td>
+                <td><span class="badge badge-yes">Immutable + Scoped</span> Content-addressed immutable baselines (<code>iroh-blobs</code> / BLAKE3) plus single-lease, append-only worker artifact credentials</td>
               </tr>
             </tbody>
           </table>
@@ -126,15 +131,23 @@
       </section>
 
       <section id="forge-mapping">
-        <h2><span class="sec-num">03</span>How SyncJack Maps Onto The Workspace-Native Forge</h2>
-        <p>Each of those four seams corresponds directly to an invariant already locked in <a href="../supply-chain-and-ci.html">Deep Dive 02</a> and <a href="../scale-and-skeptics.html">Deep Dive 03</a>—and shows why bolting isolated sandboxes onto legacy credential and control-plane patterns fails under pressure:</p>
+        <h2><span class="sec-num">03</span>Would The Workspace-Native Forge Have Prevented SyncJack?</h2>
+        <p><strong>Short answer: Yes—at the front door, and again in depth if a future zero-day ever escaped a sandbox.</strong> Separating <em>what blocks SyncJack itself</em> from <em>what caps the blast radius</em> makes the architecture’s defense layers explicit:</p>
+
+        <div class="callout teal">
+          <span class="callout-label">The #1 Front-Door Defense Against SyncJack</span>
+          <p><strong>Hardware-virtualized MicroVMs backed by opaque block-level CoW images—with zero host-root filesystem Ferryman daemons.</strong> SyncJack’s Bug 1 (symlink <code>rsync</code> sync-out) and Bug 2 (host parsing of guest <code>/etc/docker/daemon.json</code>) only existed because Sysbox used a privileged host daemon to copy directories in and out of user-namespace containers. Presenting opaque CoW block devices to Firecracker/Cloud Hypervisor MicroVMs removes that entire host-side sync surface from the trusted computing base—giving both bugs no target to hit.</p>
+        </div>
+
+        <p>Even if a separate hypervisor or host bug <em>did</em> allow a future escape, four defense-in-depth invariants already locked in <a href="../supply-chain-and-ci.html">Deep Dive 02</a> and <a href="../scale-and-skeptics.html">Deep Dive 03</a> prevent a SyncJack-style region-wide collapse:</p>
         <ol>
-          <li><strong>Hardware-virtualized MicroVMs over user-namespace containers:</strong> Sysbox’s promise—<em>“runs as root inside the sandbox without affecting the runner”</em>—relied on Linux user namespaces plus a privileged host daemon traversing guest-controlled paths. Hardware-virtualized MicroVMs (Firecracker / Cloud Hypervisor) presenting opaque block devices remove host-side container filesystem sync daemons from the trusted computing base.</li>
-          <li><strong>Zero ambient secrets in sandboxes <em>or</em> control-plane job queues:</strong> Even had Bug 1 never existed, Bug 2 alone leaked <code>runner.env</code> without an escape—and the real prize was seven weeks of plaintext customer secrets sitting in the regional job feed. Keeping raw credentials strictly behind external boundary proxies (<code>iron-proxy</code>, Infisical <em>Agent Vault</em>, or proposed Stripe/OpenRouter rails) with short-lived, Proof-of-Possession grants ensures neither guest memory nor job-dispatch queues ever hold long-lived customer secrets.</li>
-          <li><strong>Cryptographically attenuated worker leases (never control-plane-only rules):</strong> Daytona’s GPU ephemerality rule vanished the moment the runner’s local API was called directly. Under our Boundary-inspired outbound-only worker model, workers expose no internet-facing privileged API guarded by static org-less tokens; constraints like <code>ephemeral=true</code>, single-tenant scope, and TTL travel inside signed Biscuit/PoP capabilities enforced locally at the worker.</li>
+          <li><strong>Cryptographically attenuated, outbound-only worker leases (never control-plane-only rules):</strong> Think of an attenuated capability (such as <strong>Biscuit</strong>—used in production by <code>nixbuild.net</code>—or Fly.io’s macaroons) as a <em>tamper-proof, self-shrinking permission slip</em>. Each hop narrows scope (<code>org=acme</code>, <code>ephemeral=true</code>, <code>ttl=15m</code>) without ever widening it, and outbound-only workers verify every rule <strong>locally</strong> against the Execution Authority’s public key—so bypassing a central API with a leaked token buys an attacker nothing.</li>
+          <li><strong>Zero ambient secrets in sandboxes <em>or</em> control-plane job queues:</strong> Even had Bug 1 never existed, Bug 2 leaked <code>runner.env</code> without an escape—and the real prize was seven weeks of plaintext customer secrets sitting in the regional job feed. Keeping raw credentials strictly behind external boundary proxies (<code>iron-proxy</code>, Infisical <em>Agent Vault</em>, or proposed Stripe/OpenRouter rails) with short-lived, Proof-of-Possession grants ensures neither guest memory nor job-dispatch queues ever hold long-lived customer secrets.</li>
           <li><strong>Content-addressed immutable baselines + <em>forge-distrusts-host</em> storage scopes:</strong> Never give execution runners a shared fleet credential with <code>push/delete</code> over other tenants’ snapshots. Content-addressed baselines (<code>iroh-blobs</code> / BLAKE3 / Nix digests) make silent in-place snapshot overwrites cryptographically detectable, and Tier-1/Tier-2 workers receive only single-lease, append-only artifact credentials scoped to their own task.</li>
           <li><strong>Never parse untrusted workspace metadata as host:</strong> Bug 2 weaponized host-side parsing of guest-supplied <code>/etc/docker/daemon.json</code> before a single line of user code executed—reinforcing our <a href="../supply-chain-and-ci.html#threat-matrix">Poisoned Workspace Fork</a> rule that host processes must never interpret untrusted guest files (<code>daemon.json</code>, <code>.git/hooks</code>, <code>direnv</code>, symlinks, or build caches) with host authority.</li>
         </ol>
+
+        <p><strong>A fair note on rearchitecture vs. Day-1 lock-in:</strong> SyncJack’s backend flaws are <em>not</em> irreversible—an incumbent sandbox cloud can patch Sysbox, lock down runner APIs, adopt per-lease tokens, scrub job feeds, and even migrate multi-tenant enterprise tiers onto MicroVMs (at real GPU-passthrough and density cost). What is genuinely sticky to retrofit once thousands of customer integrations expect it is <strong>banishing raw customer <code>envVars</code> secrets from sandboxes</strong> and <strong>unifying sandbox execution with code-graph provenance and four-principal human release gates</strong>—which is why baking those invariants in on Day 1 matters so much.</p>
       </section>
 
       <section id="self-audit">
