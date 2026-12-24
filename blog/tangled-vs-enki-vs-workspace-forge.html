@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tangled, Enki Forge, and GitHub — Field Notes | The Workspace-Native Forge</title>
+  <meta name="description" content="Field Note 06: Comparing Tangled (ATProto knots, native Jujutsu stacking, NixOS MicroVM spindles), Enki Forge, and GitHub against The Workspace-Native Forge—and where open-source MicroVM forges still diverge from interactive, four-principal workspaces." />
+  <link rel="stylesheet" href="../styles.css" />
+</head>
+<body>
+  <div class="progress-bar" id="progressBar" aria-hidden="true"></div>
+
+  <nav class="topbar" aria-label="Primary">
+    <div class="topbar-inner">
+      <a class="brand" href="../index.html">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>The Workspace-Native Forge</span>
+      </a>
+      <div class="nav-links">
+        <a class="topbar-link" href="../index.html">Overview</a>
+        <a class="topbar-link" href="../identity-and-social-graph.html">Identity &amp; Governance</a>
+        <a class="topbar-link" href="../supply-chain-and-ci.html">Security &amp; Supply Chain</a>
+        <a class="topbar-link" href="../scale-and-skeptics.html">Technical Deep Dive</a>
+        <a class="topbar-link current" href="./index.html">Field Notes</a>
+      </div>
+      <div class="topbar-actions">
+        <a class="topbar-link" href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">GitHub</a>
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle color theme">Theme</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="page-grid" id="top">
+    <aside class="toc" aria-label="Table of contents">
+      <p class="toc-title">On This Page</p>
+      <ol>
+        <li><a href="#not-another-github">1. Why Tangled Isn’t GitHub</a></li>
+        <li><a href="#four-way">2. Four-Way Comparison Matrix</a></li>
+        <li><a href="#two-subtle-seams">3. Two Seams in MicroVM CI</a></li>
+        <li><a href="#agent-identity">4. Agent Accounts vs. 4-Principal</a></li>
+        <li><a href="#compose">5. Three Operating Points &amp; Interop</a></li>
+      </ol>
+      <hr class="toc-divider" />
+      <p class="toc-title">More Field Notes</p>
+      <ul class="toc-companion">
+        <li><a href="./index.html">&larr; All Field Notes</a></li>
+        <li><a href="./enki-forge-review.html">01 · Enki Forge Review</a></li>
+        <li><a href="./codespaces-and-homelab-trap.html">02 · Codespaces &amp; Homelab Trap</a></li>
+        <li><a href="./december-2026-security-inflection.html">03 · Dec 2026 Security Inflection</a></li>
+        <li><a href="./four-layer-agent-identity-map.html">04 · Who Owns Agent Identity?</a></li>
+        <li><a href="./syncjack-and-the-ferryman-escape.html">05 · SyncJack &amp; the Ferryman Escape</a></li>
+      </ul>
+    </aside>
+
+    <article>
+      <header>
+        <p class="breadcrumb"><a href="../index.html">The Workspace-Native Forge</a> / <a href="./index.html">Field Notes</a> / 06</p>
+        <p class="kicker">Field Note 06 &middot; Ecosystem Comparison</p>
+        <h1>Tangled, Enki Forge, and GitHub: How Modern Open-Source Forges Compare Against a Workspace-Native Forge</h1>
+        <p class="subtitle">As developers migrate personal projects off GitHub onto Tangled, it is tempting to lump every Git forge into one bucket. Reading Tangled’s actual 2026 architecture—AT Protocol knots, native Jujutsu stacking, and NixOS MicroVM spindles—shows it is already miles ahead of GitHub and surprisingly close to our instincts, yet still stops short at five workspace, delegation, and secret-boundary seams.</p>
+        <div class="meta">
+          <span>December 23, 2026</span>
+          <span>&middot;</span>
+          <span>7 min read</span>
+        </div>
+        <div class="meta-tags">
+          <span class="tag">tangled</span>
+          <span class="tag">enki-forge</span>
+          <span class="tag">atproto</span>
+          <span class="tag">spindles</span>
+          <span class="tag">jujutsu</span>
+          <span class="tag">microvm-ci</span>
+        </div>
+      </header>
+
+      <section id="not-another-github">
+        <h2><span class="sec-num">01</span>Why Tangled Is Not “Just Another GitHub Clone”</h2>
+        <p>When engineers announce they are moving personal repositories off GitHub onto <a href="https://tangled.org" target="_blank" rel="noopener"><strong>Tangled</strong></a> (e.g. <a href="https://x.com/sudomateo/status/2135816627098968182" target="_blank" rel="noopener"><code>@sudomateo</code>, Dec 23, 2026</a>), a fair architectural question follows immediately: <em>compared to a Workspace-Native Forge, are Tangled and GitHub basically the same?</em></p>
+        <p><strong>No.</strong> Judging from Tangled’s documented, shipped open-source stack as of late 2026 (<a href="https://tangled.org/compare" target="_blank" rel="noopener">Compare</a>, <a href="https://tangled.org/blog/spindle-microvm/" target="_blank" rel="noopener">Spindle MicroVMs</a>, <a href="https://tangled.org/blog/vouching/" target="_blank" rel="noopener">Vouching</a>), Tangled is miles ahead of GitHub—and arguably the closest open-source Git forge to our own architectural instincts across four major pillars:</p>
+        <ol>
+          <li><strong>Federated, portable identity &amp; repo hosting (AT Protocol + <code>knots</code>):</strong> Issues, pull requests, comments, and social graphs live as signed JSON records on your ATProto PDS (<code>did:plc</code> / <code>did:web</code>), while Git repositories run on self-hostable <strong>knots</strong> (homelab or cloud) that federate cleanly—eliminating proprietary GitHub lock-in.</li>
+          <li><strong>Native Jujutsu (<code>jj</code>) stacked PRs &amp; interdiffs:</strong> Rather than bolting stacked diffs onto 2008 branch semantics, Tangled builds stacked reviews and versioned interdiffs natively around <code>jj</code> change IDs.</li>
+          <li><strong>Self-hostable NixOS MicroVM CI (<code>spindles</code> + <code>shuttle</code>, June 2026):</strong> Each CI workflow boots a disposable QEMU MicroVM (<code>-sandbox on</code>, <code>-nodefaults</code>, read-only store disk, per-workflow ephemeral ext4 volumes, and a work-conserving per-user fair scheduler) configured directly from workflow YAML—including first-class NixOS services (<code>postgresql</code>, <code>virtualisation.docker</code>). Crucially, there is <strong>zero inbound SSH</strong> into guests: a small Rust guest agent (<code>shuttle</code>) dials out to the host <code>spindle</code> over <code>vsock</code>, while host-side <code>vsock</code> proxies mediate both the <strong>Nix binary cache</strong> (keeping cache credentials out of the guest) and <strong>DNS</strong> (filtering out private and special-use IP ranges).</li>
+          <li><strong>Circle-attenuated Web of Trust (<code>Vouching</code>, May 2026):</strong> Signed vouch/denounce records on PDSes surface trust “hats” from people in your circle to help maintainers triage “uncanny valley” LLM PR slop without hard-coded centralized reputation scores.</li>
+        </ol>
+        <p>Alongside <a href="./enki-forge-review.html"><strong>Enki Forge</strong></a> (Field Note 01), Tangled proves that the open-source ecosystem is already converging on hardware-isolated BYO-compute MicroVM CI, zero inbound SSH, and sovereign self-hosting.</p>
+      </section>
+
+      <section id="four-way">
+        <h2><span class="sec-num">02</span>Four-Way Comparison: Shipped Forges vs. Design-Phase Spec</h2>
+        <p>As in Field Note 01, fairness requires labeling status explicitly: GitHub, Tangled (MIT), and Enki Forge (AGPL-3.0) are <em>shipped systems</em> evaluated against their documented behavior as of December 2026, whereas <em>The Workspace-Native Forge</em> is a <em>design-phase specification</em> targeting interactive agent workspaces and enterprise separation of duties:</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Dimension</th>
+                <th>GitHub (Dec 2026)</th>
+                <th>Tangled (<code>tangled.org</code>, Dec 2026)</th>
+                <th>Enki Forge (Dec 2026)</th>
+                <th>Workspace-Native Forge (Design Goals)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Atomic unit</strong></td>
+                <td>Static Git branch diff + batch Actions runner</td>
+                <td>Static <code>jj</code>/Git stacked diff + batch Spindle MicroVM CI</td>
+                <td>Static bare-Git diff + batch <code>.enki/ci.yml</code> MicroVM DAG</td>
+                <td><strong>Live, forkable CoW MicroVM workspace</strong> (source + durable terminal + runtime forked together)</td>
+              </tr>
+              <tr>
+                <td><strong>VCS &amp; review UX</strong></td>
+                <td>Git branches; stacked PRs in preview</td>
+                <td><strong>Native <code>jj</code> stacked PRs</strong> &amp; versioned interdiffs</td>
+                <td>Bare Git repos + ForgeFed + GitHub webhook bridge</td>
+                <td><code>jj</code>/Git CoW workspaces + live interactive diffs &amp; isolated preview VMs</td>
+              </tr>
+              <tr>
+                <td><strong>Execution &amp; BYO-compute isolation</strong></td>
+                <td>Hosted VMs (open egress by default); persistent self-hosted runners risky</td>
+                <td>Self-hostable QEMU MicroVMs (<code>spindles</code>); zero inbound SSH (<code>shuttle</code> over <code>vsock</code>); host DNS proxy blocks private IPs</td>
+                <td><code>beam_microvm</code> (Linux KVM, Apple Silicon, FreeBSD <code>bhyve</code>); default <code>network: none</code>; outbound-HTTPS runners</td>
+                <td>Pre-warmed CoW MicroVMs (Firecracker / Cloud Hypervisor); zero inbound <code>sshd</code>; outbound QUIC/HTTP-3 workers; separate read-only preview VMs</td>
+              </tr>
+              <tr>
+                <td><strong>Secrets inside execution</strong></td>
+                <td>Raw <code>GITHUB_TOKEN</code> + repo/env secrets injected into runner memory</td>
+                <td>Nix cache creds stay on host via <code>vsock</code> proxy, <strong>but unlocked workflow secrets still enter guest env</strong></td>
+                <td>Withheld on external fork PRs &amp; non-writers; internal writer &amp; <code>docker: true</code> jobs still face ambient repo-secret exposure</td>
+                <td><strong>Zero raw secrets ever enter the MicroVM</strong>; external L7 boundary proxies (<code>iron-proxy</code> / <code>srt-proxy</code> / Infisical <em>Agent Vault</em>)</td>
+              </tr>
+              <tr>
+                <td><strong>Cache &amp; build provenance</strong></td>
+                <td>Mutable Actions cache; OIDC bearer “Trusted Publishing” vulnerable to runner hijack</td>
+                <td>Guest-built Nix paths upload back to Spindle’s cache via <code>vsock</code> (fast, but needs strict trust-tier cache separation)</td>
+                <td>External PRs blocked from cache writes (read-only protected cache fallback) &amp; blocked from release publishing</td>
+                <td>Tier-partitioned warm baselines + <strong>clean hermetic Tier-3 release builds</strong> + externally attested <strong>BLAKE3 tested-tree receipts</strong></td>
+              </tr>
+              <tr>
+                <td><strong>Agent identity &amp; delegation</strong></td>
+                <td>2-box model: bot PATs, GitHub Apps, or bearer OIDC tokens</td>
+                <td><strong>Separate ATProto account per agent</strong> over plain Git (signed PDS records—clean attribution, flat per-account authority)</td>
+                <td>Repo-scoped MCP (<code>/:owner/:repo/mcp</code>) over user-bound OAuth 2.1 PKCE + static <code>efdt_</code> deploy tokens</td>
+                <td><strong>Four-Principal SOX Delegation</strong> (<em>Policy Owner &rarr; Initiator &rarr; Workload &rarr; Approver</em>), PoP/DPoP leases, atomic child budgets, cascading revocation</td>
+              </tr>
+              <tr>
+                <td><strong>Interactive reviewer forks</strong></td>
+                <td>Metered Codespaces bolted onto GitHub (inherits dev tokens)</td>
+                <td>None—review remains static interdiffs</td>
+                <td>None—batch CI pipelines only</td>
+                <td><strong>Instant zero-authority-default CoW reviewer forks</strong> (zero push, zero secrets, zero egress) + <code>rexweb</code>/Ghostty</td>
+              </tr>
+              <tr>
+                <td><strong>Governance &amp; social trust</strong></td>
+                <td>Branch/Tag Rulesets (tags unprotected by default; org-admin bypassable)</td>
+                <td>Personal/OSS PDS Web of Trust (<code>Vouching</code> hats); no enterprise SSO/SOX or release-quorum gating</td>
+                <td>Sovereign single-tenant BEAM domain (Git, CI, OCI, Pages, secrets in one trust boundary)</td>
+                <td>Enterprise IdP/vault separation (zero stored customer prod secrets), independent human / <strong>M-of-N release quorums</strong>, honest Phase 1 GitHub/GitLab/Tangled boundaries</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="two-subtle-seams">
+        <h2><span class="sec-num">03</span>Two Subtle Security Seams Inside Best-in-Class MicroVM CI</h2>
+        <p>Tangled’s <code>spindle</code> and Enki Forge’s <code>beam_microvm</code> represent the best open-source CI engineering shipping in 2026—both eliminate host Docker-socket mounts, persistent shared runners, and inbound SSH. Yet reading their primary docs closely exposes two subtle seams that remain whenever a forge optimizes for batch CI rather than zero-ambient-trust agent execution:</p>
+        <ol>
+          <li><strong>The Authority-Hole Seam (Secrets in Guest Memory):</strong> Tangled’s host-side <code>vsock</code> proxies for the Nix cache and private-IP-filtered DNS are genuinely well engineered—they show the exact instinct of keeping infrastructure credentials outside the guest. Yet Spindle’s workflow runner still executes user steps <em>“with the right environment and any unlocked secrets,”</em> and Enki Forge’s strict secret withholding protects against external forks while leaving internal writer branches and <code>docker: true</code> (<code>network: egress</code>) jobs exposed to ambient repo secrets. In an era of prompt-injected agents, malicious <code>SKILL.md</code> packages, and compromised internal laptops (Field Note 03), <strong>any secret placed inside guest memory is one RCE away from exfiltration</strong>—even inside a rock-solid MicroVM. That is why our architecture insists on <strong>zero raw secrets inside any VM</strong>, pushing every authorized API or MCP call through an external L7 boundary proxy (<code>iron-proxy</code>, Anthropic’s standalone <code>srt-proxy</code>, or Infisical <em>Agent Vault</em>).</li>
+          <li><strong>The Warm-Cache Poisoning Seam:</strong> Spindle achieves impressive NixOS CI speed by uploading <em>“any path built inside the guest… back out to spindle’s Nix cache”</em> over its <code>vsock</code> upload proxy. On a personal homelab or single-trust repo, that is a huge ergonomic win. On multi-contributor or enterprise repos, however, letting untrusted PR workflows write into a cache read by protected release builds reopens <strong>warm-cache poisoning</strong> unless upload caches are strictly partitioned by trust tier and production releases always rebuild from clean, hermetic inputs. Here Enki Forge’s default—blocking cache writes from external PRs and falling back to read-only protected caches—gets the boundary right, and our <a href="../supply-chain-and-ci.html#five-defenses">Deep Dive 02</a> model extends it across all four compute trust tiers.</li>
+        </ol>
+      </section>
+
+      <section id="agent-identity">
+        <h2><span class="sec-num">04</span>Why “Agents as Standalone Accounts” + Static Diffs Still Miss the Next Atomic Unit</h2>
+        <p>Tangled’s homepage summarizes its agent posture cleanly: <em>“Agents work on Tangled the same way people do: from their own accounts, over plain Git. Every issue, pull request and comment is a simple JSON record, so agents can write them as easily as you, and each one is signed by whoever made it.”</em></p>
+        <p>Giving each coding agent its own signed ATProto DID is a real improvement over today’s norm of letting an agent impersonate a developer via a personal <code>gh</code> OAuth token: <strong>attribution is explicit and cryptographically signed.</strong> Yet <em>attribution is not delegated governance</em>:</p>
+        <ul>
+          <li><strong>Flat accounts still leave the four-principal gap open:</strong> A standalone agent account cannot cryptographically prove <em>which responsible human authorized this specific task</em>, enforce an attenuated scope and atomic spend cap partitioned at fork time, or cascade revocation instantaneously across a tree of spawned sub-agents when a human cancels a run.</li>
+          <li><strong>Static diffs force reviewers back onto unsafe laptops:</strong> Because both Tangled and Enki Forge keep the <em>static diff</em> (even an excellent <code>jj</code> stacked interdiff) as the atomic unit of collaboration, a human reviewer who wants to run tests, inspect a dev server, or step through an agent’s changes interactively must still pull the branch locally or wait on another batch CI cycle. In a Workspace-Native Forge, reviewing an agent’s work means <strong>cloning its live CoW MicroVM in under a second into a zero-authority-default reviewer fork</strong>—with a durable <code>rexweb</code>/Ghostty terminal, an isolated read-only preview VM, zero push rights, zero secrets, and zero inherited egress.</li>
+        </ul>
+      </section>
+
+      <section id="compose">
+        <h2><span class="sec-num">05</span>Three Valid Operating Points—and How Phase 1 Composes With Tangled</h2>
+        <p>Comparing GitHub, Tangled, Enki Forge, and our specification reveals not one “winner,” but <strong>three distinct, legitimate operating points</strong> beyond legacy GitHub:</p>
+        <ul>
+          <li><strong>Tangled:</strong> The strongest open-source <strong>federated Git/<code>jj</code> forge + NixOS MicroVM CI</strong> for personal projects, open-source maintainers, and ATProto-native communities who want portable identity, stacked reviews, and self-hostable homelab knots/spindles today.</li>
+          <li><strong>Enki Forge:</strong> The strongest <strong>sovereign single-tenant Erlang/OTP exit from GitHub</strong> for teams that want default-offline (<code>network: none</code>) cross-OS MicroVM CI, built-in OCI/Pages, and zero external dependencies in one self-hosted server today.</li>
+          <li><strong>The Workspace-Native Forge (Design Phase):</strong> Targets the enterprise and agent-fleet jump from <em>static-diff forge + batch CI</em> to <strong>interactive forkable CoW workspaces, zero-raw-secret L7 boundary proxies, four-principal SOX delegation, and externally attested BLAKE3 tested-tree release gates</strong>.</li>
+        </ul>
+        <p>Best of all, Tangled’s open ATProto lexicons and self-hostable <code>knots</code> mean it doesn’t compete with our Phase 1 rollout—it composes with it. Just as our <strong>Phase 1 Execution Authority</strong> attaches to GitHub or GitLab without forcing an immediate repo migration, it can pair cleanly with a Tangled <code>knot</code> as the upstream <code>jj</code>/Git host while supplying the interactive CoW workspaces, zero-authority reviewer forks, external boundary proxies, and four-principal release governance that Tangled isn’t trying to build.</p>
+
+        <div class="callout teal">
+          <span class="callout-label">Bottom Line</span>
+          <p><strong>Tangled is not “basically GitHub.”</strong> Its ATProto federation, native <code>jj</code> stacking, and zero-SSH NixOS MicroVM Spindles already validate half of our stack and make it a compelling open-source home for personal and OSS code. What still separates both Tangled and Enki Forge from a Workspace-Native Forge is the shift from <em>batch CI over static diffs with flat accounts and in-guest workflow secrets</em> to <strong>live, forkable CoW workspaces, zero-raw-secret boundary proxies, four-principal SOX delegation, and externally attested tested-tree release gates</strong>.</p>
+        </div>
+      </section>
+
+      <nav class="page-nav" aria-label="Page navigation">
+        <a href="./syncjack-and-the-ferryman-escape.html">
+          <span class="page-nav-dir">&larr; Previous: Field Note 05</span>
+          <span class="page-nav-title">SyncJack &amp; the Ferryman Escape</span>
+        </a>
+        <a class="next" href="../identity-and-social-graph.html">
+          <span class="page-nav-dir">Related Deep Dive &rarr;</span>
+          <span class="page-nav-title">Identity, Delegated Authority &amp; Governance</span>
+        </a>
+      </nav>
+
+      <footer>
+        <span>The Workspace-Native Forge &middot; Field Notes</span>
+        <span><a href="../index.html">Overview</a> &middot; <a href="./index.html">Field Notes</a> &middot; <a href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">GitHub</a></span>
+      </footer>
+    </article>
+  </div>
+
+  <script src="../site.js"></script>
+</body>
+</html>
