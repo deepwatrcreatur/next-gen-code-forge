@@ -43,7 +43,7 @@ To welcome high-level readers without sacrificing engineering depth, the site se
    - **01 — Enki Forge Review:** Sovereign default-offline MicroVM CI (`beam_microvm`, outbound-HTTPS runners, repo-scoped MCP) and five architectural trade-offs beyond batch runners
    - **02 — Why GitHub Codespaces Never Became the Workspace-Native Forge:** Plus how homelab trust shortcuts (`Rune 1.4`, `devsky.cloud`, flat tailnets) trap dev tools—and how 2026 clean-sheet Boundary + `rcarmo/rexweb` escapes the trap
    - **03 — The December 2026 Developer-Security Inflection:** 1Password’s RCA & canonical five-link kill-chain table (with Phase 1 boundaries), corporate Linux deprecation debate, Vite `CVE-2026-140097`, macOS `securityd`, Anthropic’s sandbox clarification, DPoP, and `SSHush`
-   - **04 — Who Owns Agent Identity?:** Stripe + OpenRouter (announced acquisition), WorkOS Agent Auth, Cloudflare Sandboxes, Entire MCP, and the four-layer division of labor
+   - **04 — Who Owns Agent Identity?:** Stripe + OpenRouter (MCP/MPP payments), WorkOS Agent Auth (FGA/Pipes), Cloudflare Sandboxes, Entire MCP, Vint Cerf’s expiring-permissions/audit-trail framing, and the four-layer division of labor
    - **05 — SyncJack (`CVE-2026-138002`) and the “Ferryman Escape”:** CodeAnt AI’s Sysbox/Daytona container-escape chain, the four multi-tenant amplification seams, and a self-audit of MicroVM host-boundary ferrymen
    - **06 — Tangled, Enki Forge & GitHub:** Comparing Tangled (ATProto `knots`, native `jj` stacking, NixOS QEMU-MicroVM `spindles` over `vsock`, `Vouching`), Enki Forge, and GitHub against the five workspace, secret-boundary, and four-principal delegation seams of a Workspace-Native Forge
 
