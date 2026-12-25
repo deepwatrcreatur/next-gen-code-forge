@@ -58,7 +58,7 @@
         <h1>Why GitHub Codespaces Never Became the Workspace-Native Forge (and How Homelab Shortcuts Trap Dev Tools)</h1>
         <p class="subtitle">On paper, GitHub already owned the code host and shipped cloud workspaces in 2020. Meanwhile, a new wave of Tailscale-first remote tools is thriving among solo devs. Examining why neither crosses cleanly into enterprise agent governance points straight to the winning blueprint: <em>enterprise invariants with homelab ergonomics</em>.</p>
         <div class="meta">
-          <span>December 19, 2026 (updated Dec 23)</span>
+          <span>December 19, 2026 (updated Dec 25)</span>
           <span>&middot;</span>
           <span>6 min read</span>
         </div>
@@ -89,7 +89,7 @@
         <p>Yet starting with <strong>solo-dev security shortcuts</strong> creates a trap products almost never escape:</p>
         <ul>
           <li><strong>One human = all four principals:</strong> When a solo user is simultaneously Policy Owner, Initiator, Approver, and Host Operator, shortcuts like flat allow-all L3 Tailscale meshes, executing agents directly in <code>/home/me</code>, 30-day plaintext bearer tokens, and pasting LLM/Git keys into remote VMs feel effortless.</li>
-          <li><strong>Flat L3 meshes become lateral-movement highways:</strong> While Tailscale supports granular ACLs and grants for disciplined operators, Tailscale authenticates <em>machines</em> at Layer 3 rather than ephemeral tasks or agent forks (<a href="https://x.com/arkuy99/status/2133912961668547071" target="_blank" rel="noopener"><code>@arkuy99</code></a>). Put one unpatched dev server or poisoned dependency on one node of a default allow-all homelab tailnet, and it gains L3 reach across every port on every box you own.</li>
+          <li><strong>Flat L3 meshes—and hosted overlay controllers—cannot be your sole trust boundary:</strong> While Tailscale supports granular ACLs and grants for disciplined operators, Tailscale authenticates <em>machines</em> at Layer 3 rather than ephemeral tasks or agent forks (<a href="https://x.com/arkuy99/status/2133912961668547071" target="_blank" rel="noopener"><code>@arkuy99</code></a>). Put one unpatched dev server or poisoned dependency on one node of a default allow-all homelab tailnet, and it gains L3 reach across every port on every box you own. Worse, ZeroTier’s December 18–22, 2026 breach (<a href="https://status.zerotier.com/posts/details/PEAUZTB" target="_blank" rel="noopener">incident notice</a>)—where potential access to hosted controller keys that directly sign network membership forced hosted customers to recreate networks and re-enroll every device—demonstrated that trusting a hosted overlay control plane as your perimeter creates a concentrated single point of failure (highlighting why customer-held quorum signing like Tailscale’s <em>Tailnet Lock</em>, dual-active key rollover, and application-layer PoP + four-principal auth strictly <em>above</em> the transport fabric are essential, with untrusted agent MicroVMs given zero route into the overlay mesh).</li>
           <li><strong>Impossible retrofit:</strong> Once a tool’s URL scheme, UX, and plugin ecosystem assume <code>host + /home/me + ambient credentials</code>, bolting on MicroVM isolation, external secret proxies, and four-principal SOX separation later means writing a second product.</li>
         </ul>
 
