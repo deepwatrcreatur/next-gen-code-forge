@@ -51,6 +51,9 @@ To welcome high-level readers without sacrificing engineering depth, the site se
    - **[Discussion 01](./docs/discussions/01-architecture-and-essential-vs-opinionated-review.md):** Full 2-round, 5-seat `agent-roundtable` review of baseline `d240dcc` (Codex CLI, Claude CLI, DeepSeek API, GitHub Copilot CLI, and Antigravity/Gemini).
    - **[Discussion 02](./docs/discussions/02-site-and-field-notes-review.md):** Full 2-round, 5-seat `roundtable-mcp` review of baseline `5a97113` (all 4 monograph pages + 4 Field Notes), closing the Tier-0 Control Plane and Poisoned Workspace Fork gaps, defining Phase 1 boundaries, and hardening competitor fairness and formal invariants.
 
+7. **[Sibling volume — Agent Mesh Transport](https://deepwatrcreatur.github.io/agent-mesh-transport/)** *(separate site; [source](https://github.com/deepwatrcreatur/agent-mesh-transport))*
+   - Layer-3 VPNs vs. Layer-7 `iroh`/QUIC, two-layer bootstrapping, three-plane sync and Preferred Anchors, and a source audit of T3 Code
+
 ---
 
 ## Local Files
