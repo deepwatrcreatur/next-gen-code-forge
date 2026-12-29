@@ -68,5 +68,6 @@ To welcome high-level readers without sacrificing engineering depth, the site se
 - [`supply-chain-and-ci.html`](./supply-chain-and-ci.html) — Deep Dive 02
 - [`scale-and-skeptics.html`](./scale-and-skeptics.html) — Deep Dive 03
 - [`blog/`](./blog/index.html) — Field Notes index and eight topical essays
+- [`docs/experiments/coder-contract/`](./docs/experiments/coder-contract/README.md) — Scripts and template for the Field Note 08 test
 - [`styles.css`](./styles.css) & [`site.js`](./site.js) — Shared editorial styling, dark/light theme persistence, progress bar, and ToC scroll-spy
 - [`.nojekyll`](./.nojekyll) — Direct static deployment on GitHub Pages

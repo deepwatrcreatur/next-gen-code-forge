@@ -1,0 +1,8 @@
+#cloud-config
+runcmd:
+ - |
+   exec >/dev/ttyS0 2>&1; export HOME=/root; cd /home/dev/repo; git config --global --add safe.directory '*'
+   echo "FORK tree=$(git rev-parse 'HEAD^{tree}') status=$(git status --porcelain | tr '\n' ',')"
+   echo "FORK old_token_files=$(grep -rlF '@TOKEN@' /var/lib/cloud/instances /etc 2>/dev/null | wc -l)"
+   echo "FORK internet=$(curl -s -o /dev/null -m 8 -w '%{http_code}' https://1.1.1.1/) host=$(timeout 5 bash -c '</dev/tcp/10.0.2.2/55432' 2>/dev/null && echo open || echo blocked)"
+   echo FORK done; poweroff
