@@ -254,6 +254,11 @@
                 <td>A workload is never an approver; its review is advisory evidence only</td>
               </tr>
               <tr>
+                <td><strong>Borrowed name:</strong> Bob edits inside Alice’s shared workspace, then approves (<a href="./blog/testing-coder-against-the-contract.html#shared-reviewer">observed in Field Note 08</a>)</td>
+                <td>Alice authored, Bob approved</td>
+                <td>Uses the authenticated session record, not the Git author, so Bob counts as a contributor</td>
+              </tr>
+              <tr>
                 <td><strong>Late change:</strong> Carol approves, then Alice’s agent pushes again</td>
                 <td>Depends on whether stale approvals are dismissed</td>
                 <td>Carol’s approval is bound to the exact tree she reviewed, so the new tree needs a new approval</td>

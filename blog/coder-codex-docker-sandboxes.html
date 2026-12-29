@@ -50,6 +50,7 @@
         <li><a href="./four-layer-agent-identity-map.html">04 · Who Owns Agent Identity?</a></li>
         <li><a href="./syncjack-and-the-ferryman-escape.html">05 · SyncJack &amp; the Ferryman Escape</a></li>
         <li><a href="./tangled-vs-enki-vs-workspace-forge.html">06 · Tangled, Enki &amp; GitHub</a></li>
+        <li><a href="./testing-coder-against-the-contract.html">08 · Testing Coder &rarr;</a></li>
       </ul>
     </aside>
 
@@ -79,9 +80,9 @@
         <ul>
           <li><strong>Coder: your infrastructure.</strong> Coder has long provided self-hosted development workspaces. <a href="https://coder.com/blog/coder-agents-ga" target="_blank" rel="noopener">Coder Agents</a>, generally available since September 9, 2026, adds a coding agent whose <a href="https://coder.com/docs/coder-agents/architecture" target="_blank" rel="noopener">reasoning loop runs in Coder’s control plane</a> and reaches into a workspace only when it needs to run something.</li>
           <li><strong>OpenAI Codex Cloud: the vendor’s infrastructure.</strong> <a href="https://learn.chatgpt.com/docs/environments/cloud-environments" target="_blank" rel="noopener">Each cloud task runs in its own VM</a> hosted by OpenAI. In August, OpenAI completed its purchase of Ona (formerly Gitpod), which had built the customer-hosted version of the same idea.</li>
-          <li><strong>Docker Sandboxes (<code>sbx</code>): your laptop first.</strong> Each local sandbox is <a href="https://docs.docker.com/sandboxes/security/isolation/" target="_blank" rel="noopener">a MicroVM with its own Linux kernel</a> and Docker Engine. A newer option <a href="https://docs.docker.com/sandboxes/local-and-cloud/" target="_blank" rel="noopener">runs sandboxes on Docker-managed infrastructure</a> instead.</li>
+          <li><strong>Docker Sandboxes (<code>sbx</code>): your laptop first.</strong> Each local sandbox is <a href="https://docs.docker.com/sandboxes/security/isolation/" target="_blank" rel="noopener">a MicroVM with its own Linux kernel</a> and Docker Engine. A newer option <a href="https://docs.docker.com/sandboxes/local-and-cloud/" target="_blank" rel="noopener">runs sandboxes on Docker-managed infrastructure</a> instead. The software is proprietary and covered by <a href="https://www.docker.com/legal/docker-subscription-service-agreement" target="_blank" rel="noopener">Docker’s subscription agreement</a>, whereas <a href="https://github.com/coder/coder/blob/main/LICENSE" target="_blank" rel="noopener">Coder’s core is open source under the AGPL</a>.</li>
         </ul>
-        <p>This note relies on each vendor’s public documentation as read on December 29, 2026. We did not test the products, and “not documented” below means only that we did not find it in the pages we read.</p>
+        <p>This note relies on each vendor’s public documentation as read on December 29, 2026. We did not test the products for this note (<a href="./testing-coder-against-the-contract.html">Field Note 08</a> later tests Coder), and “not documented” below means only that we did not find it in the pages we read.</p>
       </section>
 
       <section id="comparison">
@@ -123,9 +124,9 @@
               </tr>
               <tr>
                 <td><strong>Handing work to a reviewer</strong></td>
-                <td><a href="https://coder.com/docs/coder-agents/chat-sharing" target="_blank" rel="noopener">Read-only chat sharing</a></td>
+                <td><a href="https://coder.com/docs/coder-agents/chat-sharing" target="_blank" rel="noopener">Read-only chat sharing</a>, or <a href="https://coder.com/docs/user-guides/shared-workspaces" target="_blank" rel="noopener">sharing the live workspace</a>, where Git uses the owner’s identity and credentials for everyone who connects</td>
                 <td>Reusable environments can be shared; forking a live task for a reviewer is not documented</td>
-                <td><a href="https://docs.docker.com/sandboxes/local-handoff/" target="_blank" rel="noopener">Snapshot and move</a> between your own machine and the cloud; sharing with a reviewer is not documented</td>
+                <td><a href="https://docs.docker.com/sandboxes/local-handoff/" target="_blank" rel="noopener">Snapshot and move</a> between your own machine and the cloud; <a href="https://docs.docker.com/sandboxes/faq/" target="_blank" rel="noopener">cloud sandboxes belong to individual accounts</a>, so teammates cannot share one</td>
               </tr>
               <tr>
                 <td><strong>Blocks the initiator from approving</strong></td>
@@ -206,9 +207,9 @@
           <span class="page-nav-dir">&larr; Previous: Field Note 06</span>
           <span class="page-nav-title">Tangled, Enki Forge &amp; GitHub</span>
         </a>
-        <a class="next" href="../identity-and-social-graph.html#self-approval">
-          <span class="page-nav-dir">Related Deep Dive &rarr;</span>
-          <span class="page-nav-title">Agent-Laundered Self-Approval</span>
+        <a class="next" href="./testing-coder-against-the-contract.html">
+          <span class="page-nav-dir">Next: Field Note 08 &rarr;</span>
+          <span class="page-nav-title">Testing Coder Against the Backend Contract</span>
         </a>
       </nav>
 

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Testing Coder Against the Backend Contract — Field Notes | The Workspace-Native Forge</title>
+  <meta name="description" content="Field Note 08: A hands-on test of open-source Coder v2.40.4 against our four-point sandbox contract, covering outside-enforced limits, credentials, run identity, and exportable state." />
+  <link rel="stylesheet" href="../styles.css" />
+</head>
+<body>
+  <div class="progress-bar" id="progressBar" aria-hidden="true"></div>
+
+  <nav class="topbar" aria-label="Primary">
+    <div class="topbar-inner">
+      <a class="brand" href="../index.html">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>The Workspace-Native Forge</span>
+      </a>
+      <div class="nav-links">
+        <a class="topbar-link" href="../index.html">Overview</a>
+        <a class="topbar-link" href="../identity-and-social-graph.html">Identity &amp; Governance</a>
+        <a class="topbar-link" href="../supply-chain-and-ci.html">Security &amp; Supply Chain</a>
+        <a class="topbar-link" href="../scale-and-skeptics.html">Technical Deep Dive</a>
+        <a class="topbar-link current" href="./index.html">Field Notes</a>
+      </div>
+      <div class="topbar-actions">
+        <a class="topbar-link" href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">GitHub</a>
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle color theme">Theme</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="page-grid" id="top">
+    <aside class="toc" aria-label="Table of contents">
+      <p class="toc-title">On This Page</p>
+      <ol>
+        <li><a href="#what-we-tested">1. What We Tested</a></li>
+        <li><a href="#results">2. Results Against the Contract</a></li>
+        <li><a href="#shared-reviewer">3. The Reviewer Who Becomes the Author</a></li>
+        <li><a href="#what-it-means">4. What This Means for Phase 1</a></li>
+        <li><a href="#limits">5. Limits of This Test</a></li>
+      </ol>
+      <hr class="toc-divider" />
+      <p class="toc-title">More Field Notes</p>
+      <ul class="toc-companion">
+        <li><a href="./index.html">&larr; All Field Notes</a></li>
+        <li><a href="./enki-forge-review.html">01 · Enki Forge Review</a></li>
+        <li><a href="./codespaces-and-homelab-trap.html">02 · Codespaces &amp; Homelab Trap</a></li>
+        <li><a href="./december-2026-security-inflection.html">03 · Dec 2026 Security Inflection</a></li>
+        <li><a href="./four-layer-agent-identity-map.html">04 · Who Owns Agent Identity?</a></li>
+        <li><a href="./syncjack-and-the-ferryman-escape.html">05 · SyncJack &amp; the Ferryman Escape</a></li>
+        <li><a href="./tangled-vs-enki-vs-workspace-forge.html">06 · Tangled, Enki &amp; GitHub</a></li>
+        <li><a href="./coder-codex-docker-sandboxes.html">07 · Coder, Codex &amp; Docker</a></li>
+      </ul>
+    </aside>
+
+    <article>
+      <header>
+        <p class="breadcrumb"><a href="../index.html">The Workspace-Native Forge</a> / <a href="./index.html">Field Notes</a> / 08</p>
+        <p class="kicker">Field Note 08 &middot; Hands-On Test</p>
+        <h1>Testing Coder Against the Backend Contract: Good Walls, Borrowed Names</h1>
+        <p class="subtitle">Field Note 07 compared agent sandboxes from their documentation. This time we ran one. Open-source Coder can serve as a Phase 1 backend, but the default settings hand an agent its owner’s private Git key, and a reviewer invited into a workspace commits under the owner’s name.</p>
+        <div class="meta">
+          <span>December 29, 2026</span>
+          <span>&middot;</span>
+          <span>6 min read</span>
+        </div>
+        <div class="meta-tags">
+          <span class="tag">coder</span>
+          <span class="tag">hands-on</span>
+          <span class="tag">microvm</span>
+          <span class="tag">credentials</span>
+          <span class="tag">self-approval</span>
+        </div>
+      </header>
+
+      <section id="what-we-tested">
+        <h2><span class="sec-num">01</span>What We Tested</h2>
+        <p><a href="../scale-and-skeptics.html#backend-contract">Deep Dive 03</a> lists four things a purchased sandbox must support before our design can rely on it: limits enforced from outside, credentials kept outside, a separate identity for each run, and exportable state. We tested <a href="https://github.com/coder/coder/releases/tag/v2.40.4" target="_blank" rel="noopener">Coder v2.40.4</a> against that list on a single NixOS machine.</p>
+        <ul>
+          <li><strong>Open-source code only.</strong> We built the AGPL server from source, without Coder’s separately licensed enterprise code. Premium features were not available.</li>
+          <li><strong>Real virtual machines.</strong> Coder does not supply a sandbox; an administrator’s template does. Ours started an Ubuntu 24.04 guest under QEMU/KVM, with networking restricted by QEMU outside the guest so that only the Coder server was reachable.</li>
+          <li><strong>Two versions of the template.</strong> One used the default workspace token. The other set <code>api_key_scope = "no_user_data"</code>, which <a href="https://coder.com/docs/templates/extending-templates/sandbox-agents" target="_blank" rel="noopener">Coder recommends for AI agents</a>.</li>
+          <li><strong>Throwaway people.</strong> An administrator, a developer called Alice, and a reviewer called Bob, with no real credentials or repositories.</li>
+        </ul>
+      </section>
+
+      <section id="results">
+        <h2><span class="sec-num">02</span>Results Against the Contract</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Requirement</th>
+                <th>Result</th>
+                <th>What Happened</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Limits enforced from outside</strong></td>
+                <td><span class="badge badge-yes">Pass</span> with our template</td>
+                <td>As root, the guest flushed its firewall and changed its routes, but still could not reach the internet or the host. A control copy with open networking reached both. The credit belongs to the template, not to a Coder default.</td>
+              </tr>
+              <tr>
+                <td><strong>Credentials kept outside</strong></td>
+                <td><span class="badge badge-no">Fail</span> by default<br /><span class="badge badge-partial">Better</span> when restricted</td>
+                <td>The token given to every workspace process retrieved Alice’s private Git SSH key. With <code>no_user_data</code>, the same request was refused.</td>
+              </tr>
+              <tr>
+                <td><strong>Separate identity per run</strong></td>
+                <td><span class="badge badge-partial">Partial</span></td>
+                <td>Each start issues a new token, and the old one stopped working as soon as the workspace stopped. Coder also records who started each build. But when the administrator started Alice’s workspace, the Git identity and key inside it were still Alice’s.</td>
+              </tr>
+              <tr>
+                <td><strong>Exportable state</strong></td>
+                <td><span class="badge badge-partial">Do it yourself</span></td>
+                <td>We found no built-in snapshot or fork command. Because the template owned the disk, we copied it and booted a fork with no network. Its committed tree matched the original exactly, and uncommitted files came along too.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p><strong>One lesson about forks:</strong> the copied disk still contained Alice’s old workspace token, because our template delivered it through the VM’s startup data. It no longer worked, since Coder had revoked it when the workspace stopped. A fork taken from a <em>running</em> workspace would carry a live one. Stop the source first, or strip its credentials, before giving anyone a copy.</p>
+      </section>
+
+      <section id="shared-reviewer">
+        <h2><span class="sec-num">03</span>The Reviewer Who Becomes the Author</h2>
+        <p>Coder lets an owner share a running workspace, and its documentation suggests this for an agent preparing work that a developer then reviews. We had Alice share hers with Bob, using the lesser of the two available roles. Bob then:</p>
+        <ul>
+          <li>opened a terminal in Alice’s workspace with administrator rights inside the guest;</li>
+          <li>retrieved Alice’s private Git SSH key; and</li>
+          <li>made a commit that Git recorded as written by Alice.</li>
+        </ul>
+        <p>The restricted token stopped the second item but not the third. The authorship comes from identity variables that our template set from the workspace owner, a pattern Coder’s documentation describes. Removing Bob’s access worked immediately for new connections; Coder says a restart is needed for removal to take full effect.</p>
+        <p><strong>This is documented behavior, not a hidden flaw.</strong> Coder <a href="https://coder.com/docs/user-guides/shared-workspaces" target="_blank" rel="noopener">says plainly</a> that Git in a shared workspace uses the owner’s identity and credentials for everyone who connects, and warns owners to share only with people they trust to act as them. For pair programming, that can be a reasonable trade.</p>
+        <p>For independent review, it is a problem. It turns <a href="../identity-and-social-graph.html#self-approval">agent-laundered self-approval</a> around: Bob can change the code as Alice and then approve it as Bob. The log shows an author and a different reviewer, and the reviewer wrote part of the change. Checking Git authorship cannot catch this, because Git was told the wrong name.</p>
+      </section>
+
+      <section id="what-it-means">
+        <h2><span class="sec-num">04</span>What This Means for Phase 1</h2>
+        <p>Coder is a credible backend if the Execution Authority adds what the test found missing:</p>
+        <ul>
+          <li><strong>Require the restricted token,</strong> and give the agent a short-lived Git credential of its own. Restricting the token also turns off Coder’s built-in Git sign-in, so something has to replace it.</li>
+          <li><strong>Read the initiator from Coder’s build record,</strong> not from the workspace owner or the Git author. In our test the two disagreed.</li>
+          <li><strong>Give reviewers a fork, not a shared session.</strong> A copy with no network and no working credentials let us check the code without becoming its author.</li>
+          <li><strong>Count everyone who connected.</strong> Anyone who had a terminal in the workspace should be treated as a possible contributor and excluded from independent approval.</li>
+          <li><strong>Treat the template as security-critical.</strong> The isolation we measured came from a few lines of template configuration. Changes to it need the same independent review as a change to the approval policy.</li>
+        </ul>
+        <p>The test also supports the case for a reference backend. Two of the four requirements depended on how we built the virtual machine, so “runs on Coder” says little by itself. A receipt needs to record which template was used.</p>
+      </section>
+
+      <section id="limits">
+        <h2><span class="sec-num">05</span>Limits of This Test</h2>
+        <ul>
+          <li>We did not run Coder’s own AI agent, which needs a model provider key. Its control-plane design may avoid some of these problems, because <a href="https://coder.com/docs/coder-agents/architecture" target="_blank" rel="noopener">model keys never enter the workspace</a>.</li>
+          <li>We tested Coder’s Git SSH key, not linked GitHub or GitLab accounts. Coder documents that those tokens are exposed in the same way by default.</li>
+          <li>We did not test Premium features, including service accounts, which Coder recommends for shared workspaces and which would keep a person’s credentials out of them.</li>
+          <li>We did not try to escape the virtual machine, and this was one machine on one day with one template of our own design.</li>
+        </ul>
+
+        <div class="callout teal">
+          <span class="callout-label">Bottom Line</span>
+          <p><strong>Coder can provide the workspace, but it should not be the witness.</strong> With a careful template, it limited what even a root user in the guest could reach. The names it passes to Git describe who owns the workspace, not who did the work, so the record of who asked, who touched, and who approved has to be kept somewhere else.</p>
+        </div>
+      </section>
+
+      <nav class="page-nav" aria-label="Page navigation">
+        <a href="./coder-codex-docker-sandboxes.html">
+          <span class="page-nav-dir">&larr; Previous: Field Note 07</span>
+          <span class="page-nav-title">Coder, OpenAI + Ona &amp; Docker Sandboxes</span>
+        </a>
+        <a class="next" href="../scale-and-skeptics.html#backend-contract">
+          <span class="page-nav-dir">Related Deep Dive &rarr;</span>
+          <span class="page-nav-title">What a Purchased Sandbox Must Support</span>
+        </a>
+      </nav>
+
+      <footer>
+        <span>The Workspace-Native Forge &middot; Field Notes</span>
+        <span><a href="../index.html">Overview</a> &middot; <a href="./index.html">Field Notes</a> &middot; <a href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">GitHub</a></span>
+      </footer>
+    </article>
+  </div>
+
+  <script src="../site.js"></script>
+</body>
+</html>
