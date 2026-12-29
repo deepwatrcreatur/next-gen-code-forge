@@ -28,6 +28,7 @@ To welcome high-level readers without sacrificing engineering depth, the site se
 3. **[Deep Dive 02 — Supply-Chain Security, BYO-Compute & The npm Ecosystem (`supply-chain-and-ci.html`)](https://deepwatrcreatur.github.io/next-gen-code-forge/supply-chain-and-ci.html)**
    - Why naive persistent self-hosted runners worsen CI compromises (`tj-actions`, Shai-Hulud, `pull_request_target`)
    - CoW + MicroVM defenses, **Threat & Failure-Mode Matrix**, four compute trust tiers (*owner-protects-self* vs. *forge-distrusts-host*), clean hermetic release builds, Proof-of-Possession tokens, Paradigm’s `iron-proxy`, and CautionHosting-style TEE attestation
+   - **Two-lane rolling lockfile updates:** clean `flake.lock` rolls merge under a standing policy, while overrides need deterministic gates plus independent human approval
    - Fair comparison against a well-configured composable incumbent (SHA-pinned GitHub Actions + RunsOn + StepSecurity Harden-Runner, crediting its `tj-actions` detection), plus the **NixCI Workload Identity Federation** (`@kerckhove_ts`) and `nixbuild.net` OIDC/Biscuit issuer-vs.-verifier analysis
    - Breaking the Shai-Hulud worm loop, honest limits (`xz-utils` / runtime payloads), and whether npm is redeemable
 

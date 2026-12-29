@@ -183,6 +183,47 @@
             </tbody>
           </table>
         </div>
+
+        <h3 id="two-lane-lockfiles">Rolling Lockfile Updates: Two Lanes, One Policy</h3>
+        <p>Pinned inputs create a maintenance problem: pins that nobody refreshes accumulate known vulnerabilities, while a bot that opens a <code>flake.lock</code> PR every night teaches reviewers to approve hashes they cannot read. The design target is to split updates by what a deterministic check can establish, using Nix flakes as the example:</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th></th>
+                <th>Lane A: Clean Lockfile Roll</th>
+                <th>Lane B: Override or Policy Change</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>What changed</strong></td>
+                <td>Only locked revisions, hashes, and timestamps in <code>flake.lock</code>; the input graph, source URLs, and tracked branches are identical</td>
+                <td>Anything else: a new or redirected input, a changed <code>follows</code>, an overlay or package override, a local patch, an insecure-package exception, or an edit to the gate itself</td>
+              </tr>
+              <tr>
+                <td><strong>Deterministic gates</strong></td>
+                <td>A verifier outside the build guest refetches each input and recomputes its hash; the new revision descends from the old one on the tracked branch; the release-age cooldown has passed; required builds and tests pass on the exact merge tree</td>
+                <td>All applicable Lane A checks, plus a named owner, a stated reason, an expiry date, and a source allowlist; an expired override fails the gate</td>
+              </tr>
+              <tr>
+                <td><strong>Who approves</strong></td>
+                <td>A standing policy that humans approved in advance; merges automatically</td>
+                <td>An independent human, never the initiator of the change; passing gates only makes it eligible for review</td>
+              </tr>
+              <tr>
+                <td><strong>On failure</strong></td>
+                <td>Moves to Lane B with the failed check attached</td>
+                <td>Stays blocked</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>Two checks matter more than they look. <strong>Refetching</strong> matters because Nix can satisfy a locked <code>narHash</code> from a store or binary cache without contacting the named source (<a href="https://nix.dev/manual/nix/2.30/command-ref/new-cli/nix3-flake" target="_blank" rel="noopener">Nix flake manual</a>; <a href="https://github.com/NixOS/nix/blob/2.30.0/src/libfetchers/fetchers.cc#L304-L334" target="_blank" rel="noopener">Nix 2.30 fetcher source</a>), so a tampered lockfile can pair a familiar revision with different content. <strong>Ancestry</strong> matters because GitHub can serve a fork’s commit through the parent repository’s URL (<a href="https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/about-permissions-and-visibility-of-forks" target="_blank" rel="noopener">GitHub fork documentation</a>; <a href="https://trufflesecurity.com/blog/anyone-can-access-deleted-and-private-repo-data-github" target="_blank" rel="noopener">Truffle Security’s analysis</a>), so a trusted owner and repo name do not prove that a commit ever landed upstream. The classifier and its policy must run from the protected base branch, never from the PR being judged. An urgent security fix that cannot wait out the cooldown goes through Lane B.</p>
+        <p><strong>Lane A is not independent human approval.</strong> No person reviewed that specific update, so the signed receipt should record <em>policy-approved</em> with the policy version and gate results, not name a human approver. This is a narrow, declared exception to the <a href="./identity-and-social-graph.html#quorum-tiers">independent-approval baseline</a>: it covers merging only, and a production release still needs its own independent approval. The alternative, in which someone triggers a bot PR and then approves it, looks like two parties in the audit log but is one person acting as both initiator and approver. Lane A is opt-in, and repositories whose change-control rules require human review of every merge should leave it off.</p>
+        <p><strong>What this does not catch:</strong> a clean roll proves where the code came from and that it passed the tests, not that it is benign. A malicious commit accepted upstream passes every Lane A gate once the cooldown expires, as the <code>xz-utils</code> case in <a href="#worm-loop">Part 4</a> illustrates.</p>
       </section>
 
       <section id="third-party">
