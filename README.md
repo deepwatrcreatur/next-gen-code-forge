@@ -49,6 +49,7 @@ To welcome high-level readers without sacrificing engineering depth, the site se
    - **04 — Who Owns Agent Identity?:** Stripe + OpenRouter (MCP/MPP payments), WorkOS Agent Auth (FGA/Pipes), Cloudflare Sandboxes, Entire MCP, Vint Cerf’s expiring-permissions/audit-trail framing, and the four-layer division of labor
    - **05 — SyncJack (`CVE-2026-138002`) and the “Ferryman Escape”:** CodeAnt AI’s Sysbox/Daytona container-escape chain, the four multi-tenant amplification seams, and a self-audit of MicroVM host-boundary ferrymen
    - **06 — Tangled, Enki Forge & GitHub:** Comparing Tangled (ATProto `knots`, native `jj` stacking, NixOS QEMU-MicroVM `spindles` over `vsock`, `Vouching`), Enki Forge, and GitHub against the five workspace, secret-boundary, and four-principal delegation seams of a Workspace-Native Forge
+   - **07 — Coder, OpenAI + Ona & Docker Sandboxes:** Isolation is converging while accountability is not; what the Ona acquisition shows about vendor neutrality, and the trade-off between protecting secrets and recording who asked for a change
 
 6. **[Embedded Multi-Agent Deliberation Archive (`docs/discussions/`)](./docs/discussions/README.md)**
    - **[Discussion 01](./docs/discussions/01-architecture-and-essential-vs-opinionated-review.md):** Full 2-round, 5-seat `agent-roundtable` review of baseline `d240dcc` (Codex CLI, Claude CLI, DeepSeek API, GitHub Copilot CLI, and Antigravity/Gemini).
@@ -65,6 +66,6 @@ To welcome high-level readers without sacrificing engineering depth, the site se
 - [`identity-and-social-graph.html`](./identity-and-social-graph.html) — Deep Dive 01
 - [`supply-chain-and-ci.html`](./supply-chain-and-ci.html) — Deep Dive 02
 - [`scale-and-skeptics.html`](./scale-and-skeptics.html) — Deep Dive 03
-- [`blog/`](./blog/index.html) — Field Notes index and six topical essays
+- [`blog/`](./blog/index.html) — Field Notes index and seven topical essays
 - [`styles.css`](./styles.css) & [`site.js`](./site.js) — Shared editorial styling, dark/light theme persistence, progress bar, and ToC scroll-spy
 - [`.nojekyll`](./.nojekyll) — Direct static deployment on GitHub Pages

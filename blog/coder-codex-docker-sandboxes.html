@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Coder, OpenAI + Ona, and Docker Sandboxes — Field Notes | The Workspace-Native Forge</title>
+  <meta name="description" content="Field Note 07: Comparing Coder Agents, OpenAI Codex Cloud after the Ona acquisition, and Docker Sandboxes on isolation, credentials, and who is accountable for an agent’s work, as of December 2026." />
+  <link rel="stylesheet" href="../styles.css" />
+</head>
+<body>
+  <div class="progress-bar" id="progressBar" aria-hidden="true"></div>
+
+  <nav class="topbar" aria-label="Primary">
+    <div class="topbar-inner">
+      <a class="brand" href="../index.html">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>The Workspace-Native Forge</span>
+      </a>
+      <div class="nav-links">
+        <a class="topbar-link" href="../index.html">Overview</a>
+        <a class="topbar-link" href="../identity-and-social-graph.html">Identity &amp; Governance</a>
+        <a class="topbar-link" href="../supply-chain-and-ci.html">Security &amp; Supply Chain</a>
+        <a class="topbar-link" href="../scale-and-skeptics.html">Technical Deep Dive</a>
+        <a class="topbar-link current" href="./index.html">Field Notes</a>
+      </div>
+      <div class="topbar-actions">
+        <a class="topbar-link" href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">GitHub</a>
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle color theme">Theme</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="page-grid" id="top">
+    <aside class="toc" aria-label="Table of contents">
+      <p class="toc-title">On This Page</p>
+      <ol>
+        <li><a href="#three-places">1. Three Places to Run an Agent</a></li>
+        <li><a href="#comparison">2. Side-by-Side Comparison</a></li>
+        <li><a href="#ona-lesson">3. What the Ona Deal Shows</a></li>
+        <li><a href="#identity-tradeoff">4. Safe or Accountable: Pick One</a></li>
+        <li><a href="#what-remains">5. What Remains to Build</a></li>
+      </ol>
+      <hr class="toc-divider" />
+      <p class="toc-title">More Field Notes</p>
+      <ul class="toc-companion">
+        <li><a href="./index.html">&larr; All Field Notes</a></li>
+        <li><a href="./enki-forge-review.html">01 · Enki Forge Review</a></li>
+        <li><a href="./codespaces-and-homelab-trap.html">02 · Codespaces &amp; Homelab Trap</a></li>
+        <li><a href="./december-2026-security-inflection.html">03 · Dec 2026 Security Inflection</a></li>
+        <li><a href="./four-layer-agent-identity-map.html">04 · Who Owns Agent Identity?</a></li>
+        <li><a href="./syncjack-and-the-ferryman-escape.html">05 · SyncJack &amp; the Ferryman Escape</a></li>
+        <li><a href="./tangled-vs-enki-vs-workspace-forge.html">06 · Tangled, Enki &amp; GitHub</a></li>
+      </ul>
+    </aside>
+
+    <article>
+      <header>
+        <p class="breadcrumb"><a href="../index.html">The Workspace-Native Forge</a> / <a href="./index.html">Field Notes</a> / 07</p>
+        <p class="kicker">Field Note 07 &middot; Ecosystem Comparison</p>
+        <h1>Coder, OpenAI + Ona, and Docker Sandboxes: Isolation Is Converging, Accountability Is Not</h1>
+        <p class="subtitle">Three well-funded vendors now sell a safe place to run coding agents, and they are arriving at similar answers on virtual machines and hidden credentials. That narrows what a Workspace-Native Forge needs to build. It also exposes the part none of them documents: connecting the person who asked for a change to the person who approves it.</p>
+        <div class="meta">
+          <span>December 29, 2026</span>
+          <span>&middot;</span>
+          <span>7 min read</span>
+        </div>
+        <div class="meta-tags">
+          <span class="tag">coder</span>
+          <span class="tag">codex</span>
+          <span class="tag">ona</span>
+          <span class="tag">docker-sandboxes</span>
+          <span class="tag">accountability</span>
+        </div>
+      </header>
+
+      <section id="three-places">
+        <h2><span class="sec-num">01</span>Three Places to Run an Agent</h2>
+        <p>The simplest way to tell these products apart is to ask whose computer the agent works on.</p>
+        <ul>
+          <li><strong>Coder: your infrastructure.</strong> Coder has long provided self-hosted development workspaces. <a href="https://coder.com/blog/coder-agents-ga" target="_blank" rel="noopener">Coder Agents</a>, generally available since September 9, 2026, adds a coding agent whose <a href="https://coder.com/docs/coder-agents/architecture" target="_blank" rel="noopener">reasoning loop runs in Coder’s control plane</a> and reaches into a workspace only when it needs to run something.</li>
+          <li><strong>OpenAI Codex Cloud: the vendor’s infrastructure.</strong> <a href="https://learn.chatgpt.com/docs/environments/cloud-environments" target="_blank" rel="noopener">Each cloud task runs in its own VM</a> hosted by OpenAI. In August, OpenAI completed its purchase of Ona (formerly Gitpod), which had built the customer-hosted version of the same idea.</li>
+          <li><strong>Docker Sandboxes (<code>sbx</code>): your laptop first.</strong> Each local sandbox is <a href="https://docs.docker.com/sandboxes/security/isolation/" target="_blank" rel="noopener">a MicroVM with its own Linux kernel</a> and Docker Engine. A newer option <a href="https://docs.docker.com/sandboxes/local-and-cloud/" target="_blank" rel="noopener">runs sandboxes on Docker-managed infrastructure</a> instead.</li>
+        </ul>
+        <p>This note relies on each vendor’s public documentation as read on December 29, 2026. We did not test the products, and “not documented” below means only that we did not find it in the pages we read.</p>
+      </section>
+
+      <section id="comparison">
+        <h2><span class="sec-num">02</span>Side-by-Side Comparison</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th></th>
+                <th>Coder Agents</th>
+                <th>Codex Cloud</th>
+                <th>Docker Sandboxes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Isolation</strong></td>
+                <td><span class="badge badge-partial">Your choice</span> Set by the template; <a href="https://coder.com/docs/templates/extending-templates/sandbox-agents" target="_blank" rel="noopener">gVisor, Kata, and Firecracker options</a> are documented, none is the default</td>
+                <td><span class="badge badge-yes">VM</span> One per cloud task</td>
+                <td><span class="badge badge-yes">MicroVM</span> One per local sandbox</td>
+              </tr>
+              <tr>
+                <td><strong>Credentials</strong></td>
+                <td><span class="badge badge-partial">Mixed</span> Model keys stay in the control plane, but a default workspace token can fetch the owner’s Git credentials</td>
+                <td><span class="badge badge-partial">Per secret</span> <a href="https://learn.chatgpt.com/docs/environments/cloud-environments" target="_blank" rel="noopener">Network secrets</a> are swapped in by a proxy; environment variables are passed in directly</td>
+                <td><span class="badge badge-partial">Mostly outside</span> <a href="https://docs.docker.com/sandboxes/credentials/injection/" target="_blank" rel="noopener">A host proxy swaps in stored keys</a>; SSH agent forwarding is on by default</td>
+              </tr>
+              <tr>
+                <td><strong>Network</strong></td>
+                <td><a href="https://coder.com/docs/coder-agents/platform-controls/template-optimization" target="_blank" rel="noopener">Same access as any workspace</a> until an admin restricts it</td>
+                <td>Set per environment, within organization policy</td>
+                <td><a href="https://docs.docker.com/sandboxes/security/defaults/" target="_blank" rel="noopener">Outbound TCP blocked</a> unless a rule allows it</td>
+              </tr>
+              <tr>
+                <td><strong>Recorded identity</strong></td>
+                <td>The user who sent the prompt, or a service account</td>
+                <td>The user, or a service account</td>
+                <td><a href="https://docs.docker.com/ai-governance/organization/audit/" target="_blank" rel="noopener">The signed-in member</a>, for licensed local sandboxes; cloud sandboxes are not covered by audit logs</td>
+              </tr>
+              <tr>
+                <td><strong>Handing work to a reviewer</strong></td>
+                <td><a href="https://coder.com/docs/coder-agents/chat-sharing" target="_blank" rel="noopener">Read-only chat sharing</a></td>
+                <td>Reusable environments can be shared; forking a live task for a reviewer is not documented</td>
+                <td><a href="https://docs.docker.com/sandboxes/local-handoff/" target="_blank" rel="noopener">Snapshot and move</a> between your own machine and the cloud; sharing with a reviewer is not documented</td>
+              </tr>
+              <tr>
+                <td><strong>Blocks the initiator from approving</strong></td>
+                <td><span class="badge badge-no">Not documented</span></td>
+                <td><span class="badge badge-no">Not documented</span></td>
+                <td><span class="badge badge-no">Not documented</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p><strong>Credit where due:</strong> all three keep at least some credentials away from the agent, and two have a proxy that replaces a placeholder with the real key after a request leaves the VM. That is the same pattern we describe for <code>iron-proxy</code> and <code>srt-proxy</code>. Docker is also candid about its limits. By default the agent can write to your real project folder, and Docker <a href="https://docs.docker.com/sandboxes/security/isolation/" target="_blank" rel="noopener">warns that a changed Git hook</a> runs on your machine without appearing in <code>git diff</code>. Its clone mode closes that path, though files such as <code>.env</code> remain readable.</p>
+        <p><strong>Watch the direction of travel:</strong> Coder is <a href="https://coder.com/docs/ai-governance/agent-firewall" target="_blank" rel="noopener">phasing out Agent Firewall</a>, which restricted an agent from inside its workspace at the process level, and now points customers to sandboxing the whole workspace. That supports the view that an agent’s limits belong outside the environment it controls.</p>
+      </section>
+
+      <section id="ona-lesson">
+        <h2><span class="sec-num">03</span>What the Ona Deal Shows</h2>
+        <p>Ona sold a neutral layer: agents in the customer’s own cloud, with a choice of models. Its 2026 is a useful case study in how quickly that can change.</p>
+        <ul>
+          <li><strong>June 11:</strong> OpenAI <a href="https://openai.com/index/openai-to-acquire-ona/" target="_blank" rel="noopener">announces the acquisition</a>.</li>
+          <li><strong>August 5:</strong> Ona says Anthropic <a href="https://ona.com/stories/anthropic-model-access-in-ona" target="_blank" rel="noopener">intends to end Ona’s access to its models</a> and linked that decision to the deal. Enterprise customers using their own Anthropic keys could continue, but Ona was “not confident that will remain the case.”</li>
+          <li><strong>August 10:</strong> <a href="https://ona.com/stories/ona-joins-openai" target="_blank" rel="noopener">The deal closes</a>.</li>
+          <li><strong>October 31:</strong> The announced <a href="https://ona.com/stories/ona-core-shutdown" target="_blank" rel="noopener">end date for Ona Cloud</a>. Environments do not transfer to Codex automatically.</li>
+        </ul>
+        <p>The customer-hosted product is less clear. Ona’s documentation still describes <a href="https://ona.com/docs/ona/runners/aws/overview.md" target="_blank" rel="noopener">runners inside a customer’s AWS account</a> and says <a href="https://ona.com/docs/ona/getting-started" target="_blank" rel="noopener">new signups are closed but existing customers can continue</a>. We found no announcement of Codex Cloud running in a customer’s own cloud, although that was the stated appeal of the deal.</p>
+        <p>None of this is a criticism of the people involved. The lesson is about dependence: <strong>if your sandbox vendor can be bought by your model vendor, your ability to switch models depends on a deal you do not control.</strong> Keep environment definitions in open formats, keep credentials in your own vault, and keep the record of who approved what somewhere you own.</p>
+      </section>
+
+      <section id="identity-tradeoff">
+        <h2><span class="sec-num">04</span>Safe or Accountable: Pick One</h2>
+        <p>Coder’s documentation is unusually clear about a problem that affects every product here. There are two ways to give an agent an identity, and each gives something up.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>The agent acts as&hellip;</th>
+                <th>What you gain</th>
+                <th>What you lose</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>The person who asked</strong></td>
+                <td>A clear initiator. Coder <a href="https://coder.com/docs/coder-agents/architecture" target="_blank" rel="noopener">attributes the pull request to that user</a>, so GitHub’s rule against approving your own pull request applies</td>
+                <td>Containment. The agent works with that person’s permissions, and <a href="https://coder.com/docs/templates/extending-templates/sandbox-agents" target="_blank" rel="noopener">unless the token is restricted</a>, can reach their Git SSH key and linked accounts</td>
+              </tr>
+              <tr>
+                <td><strong>A service account</strong></td>
+                <td>Containment. No personal secrets and only the access the job needs</td>
+                <td>The initiator. In Coder’s words, <a href="https://coder.com/docs/templates/extending-templates/sandbox-agents" target="_blank" rel="noopener">“Work isn’t tied to the person who asked for it”</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Codex has the same fork in the road: runs under a Codex service account <a href="https://learn.chatgpt.com/docs/enterprise/service-accounts" target="_blank" rel="noopener">are attributed to the service account</a>. So the setup that is safer for secrets is also the one that allows <a href="../identity-and-social-graph.html#self-approval">agent-laundered self-approval</a>: Alice starts a run, a service account opens the pull request, and Alice approves it.</p>
+        <p>The four-principal model exists to avoid that choice. The workload gets its own narrow, short-lived identity, <em>and</em> the run carries a signed record of the human who started it. The approval check reads the second while the proxy enforces the first.</p>
+      </section>
+
+      <section id="what-remains">
+        <h2><span class="sec-num">05</span>What Remains to Build</h2>
+        <p>If isolation is becoming something you can buy, a new forge should not spend its first year rebuilding it. Phase 1 should be able to use these products as execution backends and add what sits above them:</p>
+        <ul>
+          <li><strong>A run record that names both the workload and the human initiator,</strong> created outside the sandbox when the run starts.</li>
+          <li><strong>An approval check that uses that record,</strong> so the initiator never counts as the independent reviewer.</li>
+          <li><strong>A reviewer fork,</strong> which lets a second person open the agent’s working state without inheriting its access.</li>
+          <li><strong>A receipt tied to the exact code that was tested,</strong> which stays valid if you change sandbox vendors.</li>
+        </ul>
+        <p><strong>The case against us:</strong> this specification is still in the design phase, while all three products ship today. Any of these vendors could add an initiator field and an approval check, and Coder is well placed to do so because it already ties prompts to users. If they do, the argument for a separate layer rests on portability across vendors, not on the feature itself.</p>
+        <p><strong>Which to choose today:</strong> Docker Sandboxes suits individuals who want strong isolation on their own machine. Coder suits organizations that must host everything themselves and have a platform team to harden the templates. Codex Cloud suits teams already committed to OpenAI that are comfortable with vendor-hosted execution.</p>
+
+        <div class="callout teal">
+          <span class="callout-label">Bottom Line</span>
+          <p><strong>Buy the sandbox; own the accountability.</strong> Virtual machines and credential proxies are becoming standard features. A trustworthy link between who asked, what ran, and who approved is not, and none of the three documents one today.</p>
+        </div>
+      </section>
+
+      <nav class="page-nav" aria-label="Page navigation">
+        <a href="./tangled-vs-enki-vs-workspace-forge.html">
+          <span class="page-nav-dir">&larr; Previous: Field Note 06</span>
+          <span class="page-nav-title">Tangled, Enki Forge &amp; GitHub</span>
+        </a>
+        <a class="next" href="../identity-and-social-graph.html#self-approval">
+          <span class="page-nav-dir">Related Deep Dive &rarr;</span>
+          <span class="page-nav-title">Agent-Laundered Self-Approval</span>
+        </a>
+      </nav>
+
+      <footer>
+        <span>The Workspace-Native Forge &middot; Field Notes</span>
+        <span><a href="../index.html">Overview</a> &middot; <a href="./index.html">Field Notes</a> &middot; <a href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">GitHub</a></span>
+      </footer>
+    </article>
+  </div>
+
+  <script src="../site.js"></script>
+</body>
+</html>
