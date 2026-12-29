@@ -184,6 +184,57 @@
           </table>
         </div>
 
+        <h3 id="host-guest-split">Host and Guest Want Different Operating Systems</h3>
+        <p>The machine that runs the sandboxes and the machine inside each sandbox have opposite jobs. The host is trusted, long-lived, and changed only by its operators. The guest is untrusted, discarded after use, and must run whatever a project throws at it. Our reference design therefore uses two systems: a <strong>NixOS host</strong> that boots <strong>plain Ubuntu guests with <code>bash</code></strong> and no standing secrets.</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th></th>
+                <th>Host: NixOS</th>
+                <th>Guest: Ubuntu + <code>bash</code></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Why this system</strong></td>
+                <td>The configuration is declared in one reviewed repository, so drift is easier to find and a bad change can be <a href="https://nixos.org/manual/nixos/stable/" target="_blank" rel="noopener">rolled back to an earlier generation</a></td>
+                <td>Prebuilt tools, vendor install scripts, and agents commonly assume a conventional Linux layout</td>
+              </tr>
+              <tr>
+                <td><strong>Lifetime</strong></td>
+                <td>Long-lived; updated through the <a href="#two-lane-lockfiles">two-lane lockfile policy</a></td>
+                <td>One job or workspace session; the writable overlay is destroyed at the end</td>
+              </tr>
+              <tr>
+                <td><strong>Secrets</strong></td>
+                <td>Stores only its own worker identity; customer credentials live in external vaults and pass through the boundary proxy briefly, without being saved</td>
+                <td>No vault tokens, cloud keys, or publish keys; at most a short-lived key that identifies this one run to the proxy</td>
+              </tr>
+              <tr>
+                <td><strong>Network</strong></td>
+                <td>Enforces the egress rules</td>
+                <td>No default route; reaches only what the host-side proxy permits</td>
+              </tr>
+              <tr>
+                <td><strong>Who can change it</strong></td>
+                <td>Operators; a clean lockfile roll may merge automatically, but deploying it to hosts needs independent approval</td>
+                <td>Anyone, including the agent, as root; nothing done there is trusted</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p><strong>Why not NixOS in the guest too?</strong> It is a legitimate choice: <a href="https://github.com/microvm-nix/microvm.nix" target="_blank" rel="noopener"><code>microvm.nix</code></a> builds NixOS MicroVMs, and Tangled’s spindles run them in CI (<a href="./blog/tangled-vs-enki-vs-workspace-forge.html">Field Note 06</a>). The cost is compatibility. NixOS <a href="https://nix.dev/guides/faq" target="_blank" rel="noopener">cannot run dynamically linked executables built for generic Linux out of the box</a>. Workarounds exist, but an agent that downloads a prebuilt tool and gets a confusing loader error will spend time and tokens on the sandbox instead of the task. Projects that already use Nix can still run it inside the Ubuntu guest.</p>
+        <p><strong>Three rules keep the split honest:</strong></p>
+        <ul>
+          <li><strong>Do not share the host’s <code>/nix/store</code> with untrusted guests.</strong> Mounting it is a convenient way to save disk space, but the store is world-readable by design, so it shows the guest exactly what the host runs, along with any secret written there by mistake. It also adds a host-side file-sharing service to the attack surface. Guests get their own read-only base image as a block device.</li>
+          <li><strong>Treat the Ubuntu image as a pinned build input.</strong> A floating <code>apt upgrade</code> undoes the host’s reproducibility. Build the image from a dated <a href="https://snapshot.ubuntu.com/" target="_blank" rel="noopener">Ubuntu archive snapshot</a>, identify it by digest, record that digest in the receipt, and rebuild on a schedule so security fixes arrive.</li>
+          <li><strong>Make every clone unique.</strong> Copies of one image can share machine IDs, SSH host keys, and saved random seeds, so remove these before the image is sealed. Resuming from a memory snapshot is harder still: Firecracker warns about <a href="https://github.com/firecracker-microvm/firecracker/blob/main/docs/snapshotting/random-for-clones.md" target="_blank" rel="noopener">random-number state repeating across clones</a>, so guests should boot fresh unless that is handled.</li>
+        </ul>
+        <p><strong>What this does not do:</strong> the operating systems are not the security boundary. The hypervisor and the external proxy are. NixOS makes a host easier to audit and restore, but it does not stop a VM escape, and rolling back a compromised host does not clean it; that host should be rebuilt and its identity revoked. It also needs the usual hardening, such as <a href="https://github.com/firecracker-microvm/firecracker/blob/main/docs/prod-host-setup.md" target="_blank" rel="noopener">Firecracker’s jailer and its guidance on SMT, memory deduplication, and swap</a>. Both choices are replaceable: another declarative host or another conventional guest works, provided the guest holds no standing secrets and the host never trusts what comes out of it.</p>
+
         <h3 id="two-lane-lockfiles">Rolling Lockfile Updates: Two Lanes, One Policy</h3>
         <p>Pinned inputs create a maintenance problem: pins that nobody refreshes accumulate known vulnerabilities, while a bot that opens a <code>flake.lock</code> PR every night teaches reviewers to approve hashes they cannot read. The design target is to split updates by what a deterministic check can establish, using Nix flakes as the example:</p>
 
