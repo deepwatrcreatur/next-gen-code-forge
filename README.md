@@ -20,6 +20,7 @@ To welcome high-level readers without sacrificing engineering depth, the site se
 
 2. **[Deep Dive 01 — Identity, Delegated Authority & Context Hints (`identity-and-social-graph.html`)](https://deepwatrcreatur.github.io/next-gen-code-forge/identity-and-social-graph.html)**
    - The two-box identity gap in Google/Okta, Tailscale, and Infisical—and the **four-principal SOX delegation model** with bounded revocation semantics
+   - **Agent-laundered self-approval:** why a bot-authored PR approved by the person who prompted it is still one person, and what a four-principal check does about it
    - Humans as the unit of management (with embedded thread by Mike Hostetler, [`@mikehostetler`](https://x.com/mikehostetler/status/2132191408228294662))
    - Separation of duties: where enterprise secrets vaults like Infisical & *Agent Vault* still fit
    - Lauren Tan’s (`@poteto`) multiplayer identity problem ([Latent Space](https://www.youtube.com/watch?v=wyM8cSv85hk), [YC Lightcone](https://www.youtube.com/watch?v=y1-9yeYLJUo)): leading with explicit `CODEOWNERS` + admission quotas + evals, ephemeral path-context hints in Phase 3, and **why persisted per-person authority scoring was considered and rejected**

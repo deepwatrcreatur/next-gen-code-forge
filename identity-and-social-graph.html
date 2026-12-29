@@ -217,6 +217,53 @@
         <p id="quorum-tiers"><strong>Quorum Tiers &amp; Solo-Mode Honesty:</strong> Mandatory independent human approval (“no self-approval”) is the universal Category A baseline; regulated enterprises can layer a configurable <strong>M-of-N release quorum</strong> tier on top without pricing out small teams. Conversely, a solo operator running a <code>1-of-1</code> policy does <em>not</em> satisfy the independent-approval invariant—that mode explicitly <strong>suspends</strong> independent approval and records the degraded exception directly in the signed lifecycle receipt so downstream verifiers can see it.</p>
         <p><strong>One Declared Exception, Clean Lockfile Rolls:</strong> A repository may opt in to merging routine dependency-lock updates under a standing policy that humans approved in advance, provided every deterministic gate passes. No independent human reviews the individual update, so the receipt records <em>policy-approved</em> with the policy version rather than naming an approver. The exception covers merging only: overrides, changes to the policy itself, and production releases still require independent human approval (<a href="./supply-chain-and-ci.html#two-lane-lockfiles">see the two-lane design in Deep Dive 02 &rarr;</a>).</p>
 
+        <h3 id="self-approval">Agent-Laundered Self-Approval: When Two Names Are One Person</h3>
+        <p>Alice asks an agent to change the billing service. The agent opens the pull request under a bot account, Alice approves it, and it merges. The code host shows an author and a different approver, so a two-person rule appears satisfied. Only one person was ever involved: the initiator and the approver are both Alice, and the bot’s name hides it. No one has to act in bad faith for this to happen; it is the default path wherever the rule compares accounts instead of the people behind them.</p>
+        <p><strong>Why auditors care:</strong> SOX does not prescribe pull-request rules. But auditors testing controls over financial reporting may rely on a company’s controls over program changes (<a href="https://pcaobus.org/oversight/standards/auditing-standards/details/AS2201" target="_blank" rel="noopener">PCAOB AS 2201</a>). If a company’s stated control is “a second person reviews every production change,” a laundered approval means that control did not operate, even though the log says it did.</p>
+        <p><strong>What GitHub already does:</strong> pull request authors cannot approve their own work, and GitHub extends that to its own agent: the person who assigned Copilot to an issue <a href="https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/reviewing-changes-in-pull-requests/approving-a-pull-request-with-required-reviews" target="_blank" rel="noopener">cannot approve the resulting pull request</a>, and that person is <a href="https://docs.github.com/en/copilot/concepts/agents/coding-agent/risks-and-mitigations" target="_blank" rel="noopener">recorded as the commit co-author</a>. That is the right rule, but it works because GitHub runs the agent and knows who asked. When a third-party or in-house agent pushes through its own bot account or GitHub App, GitHub sees the bot as author and has no built-in way to know who started the run. The design target is to apply the same rule to any agent:</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Pattern</th>
+                <th>What an Account-Level Check Sees</th>
+                <th>What a Four-Principal Check Does</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Direct:</strong> Alice prompts the agent, then approves its PR</td>
+                <td>Bot authored, Alice approved</td>
+                <td>Resolves the run to Alice as initiator; her approval does not count</td>
+              </tr>
+              <tr>
+                <td><strong>Mid-run steering:</strong> Bob starts the run, Alice redirects it, Alice approves</td>
+                <td>Bot authored, Alice approved</td>
+                <td>Treats everyone who gave the run instructions as a contributor; Alice’s approval does not count</td>
+              </tr>
+              <tr>
+                <td><strong>Scheduled run:</strong> Alice wrote the nightly job, then approves its output</td>
+                <td>Bot authored, Alice approved</td>
+                <td>Records the scheduler as initiator, but also excludes whoever last changed the job’s instructions</td>
+              </tr>
+              <tr>
+                <td><strong>Agent reviewer:</strong> Alice’s second agent approves the first agent’s PR</td>
+                <td>Two different bots</td>
+                <td>A workload is never an approver; its review is advisory evidence only</td>
+              </tr>
+              <tr>
+                <td><strong>Late change:</strong> Carol approves, then Alice’s agent pushes again</td>
+                <td>Depends on whether stale approvals are dismissed</td>
+                <td>Carol’s approval is bound to the exact tree she reviewed, so the new tree needs a new approval</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>The rule is simple to state: <strong>the approver must be a human who neither initiated, instructed, nor contributed to the change.</strong> Enforcing it depends on recording the initiator when the run starts, from an authenticated session outside the sandbox. A commit trailer or PR description written by the agent is a claim, not evidence. In Phase 1 the Execution Authority can publish the result as a status check, but it blocks a merge only if the repository’s rulesets require that check and restrict who can bypass it. If a run’s initiator cannot be resolved, the check fails.</p>
+        <p><strong>What this does not catch:</strong> it cannot tell a careful review from a rubber stamp, detect two people who agree to approve each other’s work, or see instructions passed outside the recorded session, such as Alice asking Bob to start a run for her. It makes the evidence honest about who did what; judging whether the control is adequate remains the job of management and its auditors.</p>
+
         <h3>Bounded Revocation &amp; Disconnected Semantics</h3>
         <p>Offline-verifiable delegation and instantaneous global revocation cannot both hold during a network partition: online authorization checks enforce revocation immediately, whereas already-issued short-lived capabilities remain usable on a disconnected host until expiry. Maximum residual exposure is therefore explicitly bounded by <strong>token TTL + maximum policy staleness</strong>, with active termination of open QUIC streams on expiry and fail-closed disconnected rules:</p>
         <div class="table-wrap">
