@@ -105,6 +105,7 @@
           <li><strong>Pre-warmed, disposable sandboxes:</strong> Rather than rebuilding everything from scratch for every run, each task is designed to clone a pre-warmed snapshot (targeting seconds to a usable shell) into a locked-down virtual machine holding no raw customer production secrets and enforcing strict outbound network policy. When the task ends, the sandbox is wiped clean.</li>
           <li><strong>Modern, no-SSH connectivity:</strong> Instead of exposing SSH servers or wrestling with legacy VPNs, devices and compute servers connect over modern encrypted channels that survive Wi-Fi-to-cellular switches and enforce permissions per pull request—not per whole server.</li>
         </ol>
+        <p><strong>Buy the sandbox; own the accountability.</strong> The sandbox itself can come from an existing vendor. What this design must own is the record of who asked, what ran, and who approved.</p>
 
         <figure class="diagram">
           <svg viewBox="0 0 760 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="simple-arch-title simple-arch-desc">
@@ -194,12 +195,12 @@
         <h2><span class="sec-num">Section IV</span>Starting Small: Execution Authority First, Native Forge Second</h2>
         <p>Trying to replace GitHub overnight with a brand-new website, version-control system, and peer-to-peer network all at once would be a classic scope trap. Following a <a href="https://github.com/deepwatrcreatur/next-gen-code-forge/blob/main/docs/discussions/01-architecture-and-essential-vs-opinionated-review.md" target="_blank" rel="noopener">formal five-model architecture review</a>, this design follows a disciplined, falsifiable three-phase path:</p>
         <ol>
-          <li><strong>Phase 1 — Plug Into GitHub or GitLab First (MVP):</strong> Deliver the highest-value slice without forcing repository migration: a delegated warm-sandbox service attached to existing Git repos, offering <em>“Fork failed workspace”</em> handoffs, external secret isolation, and human-attributed audit receipts. Measure whether it meaningfully beats a well-configured incumbent setup.</li>
+          <li><strong>Phase 1 — Plug Into GitHub or GitLab First (MVP):</strong> Deliver the highest-value slice without forcing repository migration: an accountability layer attached to existing Git repos and to sandboxes you can already buy or run. It records who started each run and keeps that person from counting as the independent approver. Where the sandbox supports it, it also ties receipts to the exact code tested and opens <em>“Fork failed workspace”</em> handoffs. One self-hosted <strong>reference backend</strong> (<a href="./supply-chain-and-ci.html#host-guest-split">a NixOS host with disposable Ubuntu guests</a>) is designed to prove the full experience, including warm starts and reviewer forks. Measure whether it meaningfully beats a well-configured incumbent setup.</li>
           <li><strong>Phase 2 — Portability &amp; Power-User Upgrades:</strong> Add pluggable modern networking, tiered bring-your-own-compute, and optional next-generation version control independently—only where real customers hit limits.</li>
           <li><strong>Phase 3 — A Full Standalone Code Host (Conditional):</strong> Build a complete native forge <em>only if</em> Phases 1–2 prove that existing platforms’ APIs cannot support atomic security policies and execution-aware workflows. Succeeding as the trusted execution layer alongside GitHub is itself a strong outcome.</li>
         </ol>
 
-        <p><strong>Phase 1 Kill Criteria:</strong> If attaching an Execution Authority to GitHub fails to deliver measurably safer reviewer handoffs, tighter secret containment, and cleaner audit evidence than a well-configured incumbent stack (GitHub Rulesets + hardened cloud runners + Infisical/WorkOS) within a single regulated pilot, the architecture stops there—Phase 3 is never assumed.</p>
+        <p><strong>Phase 1 Kill Criteria:</strong> If attaching an Execution Authority to GitHub fails to deliver measurably safer reviewer handoffs, tighter secret containment, and cleaner audit evidence than a well-configured incumbent stack (GitHub Rulesets + hardened cloud runners + Infisical/WorkOS + an agent sandbox platform such as Coder, Codex Cloud, or Docker Sandboxes) within a single regulated pilot, the architecture stops there—Phase 3 is never assumed. If those vendors ship equivalent initiator and approval checks, the remaining case is portability across them, and the pilot must show that customers value it.</p>
 
         <div class="table-wrap">
           <table>
@@ -237,6 +238,12 @@
                 <td>Sandbox-first rather than forge-integrated: lacks native VCS semantics, four-principal release governance, and unified code-to-execution delegation</td>
               </tr>
               <tr>
+                <td><strong>Agent Sandbox Products</strong></td>
+                <td>Coder, OpenAI Codex Cloud, Docker Sandboxes</td>
+                <td>Shipping today, with VM isolation available and some credentials kept away from the agent</td>
+                <td>Designed to run on top of them, adding an initiator record and approval check we did not find documented in any of the three (<a href="./blog/coder-codex-docker-sandboxes.html">Field Note 07 &rarr;</a>)</td>
+              </tr>
+              <tr>
                 <td><strong>Hyperscale Internal VCS</strong></td>
                 <td>Anthropic’s <strong>Scion</strong></td>
                 <td>Handles 30,000+ daily AI merges inside one monorepo</td>
@@ -252,7 +259,7 @@
         <h2><span class="sec-num">Section V</span>What Must Hold True vs. What Is an Opinionated Choice</h2>
         <p>Several smart teams are tackling parts of this problem in parallel, and a well-configured stack built around existing platforms is a serious rival. To stay honest, this project separates <strong>non-negotiable guarantees</strong> (which <em>any</em> safe agent-era platform needs) from our <strong>replaceable implementation choices</strong>:</p>
         <ul>
-          <li><strong>Non-negotiable guarantees:</strong> Untrusted code can never grab or misuse publishing keys; every sandbox boundary is strictly enforced from the outside; historical transcripts and MCP context can never grant or satisfy authorization; expiring permissions have explicit time limits (no impossible claims of instant global cutoff when offline); independent humans—not agents—approve consequential changes (with any solo <code>1-of-1</code> suspension recorded in signed evidence); what gets merged is attested externally against what was tested; and release packages are built cleanly from verified inputs.</li>
+          <li><strong>Non-negotiable guarantees:</strong> Untrusted code can never grab or misuse publishing keys; every sandbox boundary is strictly enforced from the outside; historical transcripts and MCP context can never grant or satisfy authorization; expiring permissions have explicit time limits (no impossible claims of instant global cutoff when offline); independent humans—not agents—approve consequential changes (with any solo <code>1-of-1</code> suspension, and any opt-in <a href="./supply-chain-and-ci.html#two-lane-lockfiles">policy-approved lockfile merge</a>, recorded in signed evidence); what gets merged is attested externally against what was tested; and release packages are built cleanly from verified inputs.</li>
           <li><strong>Replaceable design choices:</strong> Which specific networking library, terminal app, version-control tool, or virtual-machine engine powers each layer can evolve—or swap out entirely—without breaking those core guarantees.</li>
         </ul>
       </section>

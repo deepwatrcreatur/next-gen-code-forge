@@ -310,6 +310,15 @@
           <li><strong>Duplicated data movement under agent concurrency:</strong> Running dozens of parallel agent branches across a separate Git host and external runner fleet repeatedly fetches repositories, re-hydrates build caches, and shuttles artifacts across vendor boundaries instead of cloning a local pre-warmed CoW baseline backed by content-addressed blobs.</li>
         </ol>
 
+        <p id="backend-contract"><strong>What a purchased sandbox must support:</strong> Phase 1 is designed to run on existing sandbox products as well as our own reference backend, but only a product that meets a minimum contract avoids recreating these seams:</p>
+        <ul>
+          <li><strong>A boundary enforced from outside the agent’s environment,</strong> so root inside the sandbox cannot loosen it.</li>
+          <li><strong>Credentials held outside the sandbox</strong> and applied by a proxy, with any exception disclosed.</li>
+          <li><strong>A separate identity for each run,</strong> which the Execution Authority can link to the human who started it.</li>
+          <li><strong>Exportable state,</strong> so an external verifier can check the exact tree that was tested and a reviewer can open a fork without inheriting access.</li>
+        </ul>
+        <p>A backend that lacks exportable state can still be used for runs, but not for reviewer forks or for receipts that claim an externally verified tree. The products we reviewed in <a href="./blog/coder-codex-docker-sandboxes.html">Field Note 07</a> have not been tested against this contract.</p>
+
         <p>In short, Entire proves the market appetite for making agent context and automated evaluation first-class citizens of a code host—just as <strong>Replit</strong> proves the appeal of unified snapshots and live previews in a browser-first, cloud-managed walled garden. What becomes a security dead end at enterprise scale is an <em>uncoordinated</em> split between code host and sandbox cloud stitched together with webhooks and raw <code>envVars</code> secrets: closing those four seams requires either a single Workspace-Native Forge <em>or</em> two partners co-designed hand-in-glove around one shared cryptographic contract—locally verified four-principal attenuated capabilities, external BLAKE3 tested-tree merge admission, and zero-authority-default workspace forks—starting as a Phase 1 Execution Authority attached to existing Git repos.</p>
       </section>
 
