@@ -268,6 +268,7 @@
         </div>
 
         <p>The rule is simple to state: <strong>the approver must be a human who neither initiated, instructed, nor contributed to the change.</strong> Enforcing it depends on recording the initiator when the run starts, from an authenticated session outside the sandbox. A commit trailer or PR description written by the agent is a claim, not evidence. In Phase 1 the Execution Authority can publish the result as a status check, but it blocks a merge only if the repository’s rulesets require that check and restrict who can bypass it. If a run’s initiator cannot be resolved, the check fails.</p>
+        <p>We have built <a href="./blog/approval-check-prototype.html">a working prototype of this check</a>. It blocked the borrowed-name case on GitHub, in a test where one person controlled every part.</p>
         <p><strong>What this does not catch:</strong> it cannot tell a careful review from a rubber stamp, detect two people who agree to approve each other’s work, or see instructions passed outside the recorded session, such as Alice asking Bob to start a run for her. It makes the evidence honest about who did what; judging whether the control is adequate remains the job of management and its auditors.</p>
 
         <h3>Bounded Revocation &amp; Disconnected Semantics</h3>

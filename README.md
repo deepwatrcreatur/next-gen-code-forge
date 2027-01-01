@@ -51,6 +51,7 @@ To welcome high-level readers without sacrificing engineering depth, the site se
    - **06 — Tangled, Enki Forge & GitHub:** Comparing Tangled (ATProto `knots`, native `jj` stacking, NixOS QEMU-MicroVM `spindles` over `vsock`, `Vouching`), Enki Forge, and GitHub against the five workspace, secret-boundary, and four-principal delegation seams of a Workspace-Native Forge
    - **07 — Coder, OpenAI + Ona & Docker Sandboxes:** Isolation is converging while accountability is not; what the Ona acquisition shows about vendor neutrality, and the trade-off between protecting secrets and recording who asked for a change
    - **08 — Testing Coder Against the Backend Contract:** Hands-on results for open-source Coder v2.40.4 on isolation, credentials, run identity, and exportable state, including how a reviewer in a shared workspace commits as its owner
+   - **09 — Building the Approval Check:** A [working prototype](https://github.com/deepwatrcreatur/run-provenance-check) that ignores approvals from anyone who took part in a run, tested with real Coder workspaces and on GitHub
 
 6. **[Embedded Multi-Agent Deliberation Archive (`docs/discussions/`)](./docs/discussions/README.md)**
    - **[Discussion 01](./docs/discussions/01-architecture-and-essential-vs-opinionated-review.md):** Full 2-round, 5-seat `agent-roundtable` review of baseline `d240dcc` (Codex CLI, Claude CLI, DeepSeek API, GitHub Copilot CLI, and Antigravity/Gemini).

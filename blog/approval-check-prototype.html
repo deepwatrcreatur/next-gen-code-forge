@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Building the Approval Check — Field Notes | The Workspace-Native Forge</title>
+  <meta name="description" content="Field Note 09: A working prototype that blocks a pull request when its approver took part in the run that produced it, tested with real Coder workspaces and on GitHub." />
+  <link rel="stylesheet" href="../styles.css" />
+</head>
+<body>
+  <div class="progress-bar" id="progressBar" aria-hidden="true"></div>
+
+  <nav class="topbar" aria-label="Primary">
+    <div class="topbar-inner">
+      <a class="brand" href="../index.html">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>The Workspace-Native Forge</span>
+      </a>
+      <div class="nav-links">
+        <a class="topbar-link" href="../index.html">Overview</a>
+        <a class="topbar-link" href="../identity-and-social-graph.html">Identity &amp; Governance</a>
+        <a class="topbar-link" href="../supply-chain-and-ci.html">Security &amp; Supply Chain</a>
+        <a class="topbar-link" href="../scale-and-skeptics.html">Technical Deep Dive</a>
+        <a class="topbar-link current" href="./index.html">Field Notes</a>
+      </div>
+      <div class="topbar-actions">
+        <a class="topbar-link" href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">GitHub</a>
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle color theme">Theme</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="page-grid" id="top">
+    <aside class="toc" aria-label="Table of contents">
+      <p class="toc-title">On This Page</p>
+      <ol>
+        <li><a href="#the-question">1. The Question</a></li>
+        <li><a href="#what-we-built">2. What We Built</a></li>
+        <li><a href="#results">3. Results</a></li>
+        <li><a href="#lessons">4. What Building It Taught Us</a></li>
+        <li><a href="#limits">5. Limits</a></li>
+      </ol>
+      <hr class="toc-divider" />
+      <p class="toc-title">More Field Notes</p>
+      <ul class="toc-companion">
+        <li><a href="./index.html">&larr; All Field Notes</a></li>
+        <li><a href="./enki-forge-review.html">01 · Enki Forge Review</a></li>
+        <li><a href="./codespaces-and-homelab-trap.html">02 · Codespaces &amp; Homelab Trap</a></li>
+        <li><a href="./december-2026-security-inflection.html">03 · Dec 2026 Security Inflection</a></li>
+        <li><a href="./four-layer-agent-identity-map.html">04 · Who Owns Agent Identity?</a></li>
+        <li><a href="./syncjack-and-the-ferryman-escape.html">05 · SyncJack &amp; the Ferryman Escape</a></li>
+        <li><a href="./tangled-vs-enki-vs-workspace-forge.html">06 · Tangled, Enki &amp; GitHub</a></li>
+        <li><a href="./coder-codex-docker-sandboxes.html">07 · Coder, Codex &amp; Docker</a></li>
+        <li><a href="./testing-coder-against-the-contract.html">08 · Testing Coder</a></li>
+      </ul>
+    </aside>
+
+    <article>
+      <header>
+        <p class="breadcrumb"><a href="../index.html">The Workspace-Native Forge</a> / <a href="./index.html">Field Notes</a> / 09</p>
+        <p class="kicker">Field Note 09 &middot; Prototype</p>
+        <h1>Building the Approval Check: Same Approver, Two Answers</h1>
+        <p class="subtitle">Field Note 08 showed a reviewer changing code under someone else’s name. We built a small prototype to catch it. On GitHub, one account approved two pull requests: the one whose run it had joined stayed blocked, and the other could be merged.</p>
+        <div class="meta">
+          <span>January 1, 2027</span>
+          <span>&middot;</span>
+          <span>6 min read</span>
+        </div>
+        <div class="meta-tags">
+          <span class="tag">prototype</span>
+          <span class="tag">self-approval</span>
+          <span class="tag">provenance</span>
+          <span class="tag">coder</span>
+          <span class="tag">github</span>
+        </div>
+      </header>
+
+      <section id="the-question">
+        <h2><span class="sec-num">01</span>The Question</h2>
+        <p>In <a href="./testing-coder-against-the-contract.html#shared-reviewer">Field Note 08</a>, Bob joined Alice’s shared workspace, made a commit that Git credited to Alice, and was then free to approve it as himself. We claimed that an independent record of who took part would catch this <a href="../identity-and-social-graph.html#self-approval">agent-laundered self-approval</a>. Until now, that claim was untested.</p>
+        <p>So we built the smallest thing that could prove it wrong: a GitHub check that asks whether a pull request was approved by someone who had no part in producing the code. The <a href="https://github.com/deepwatrcreatur/run-provenance-check" target="_blank" rel="noopener">prototype is public</a>, with its tests and lab scripts.</p>
+      </section>
+
+      <section id="what-we-built">
+        <h2><span class="sec-num">02</span>What We Built</h2>
+        <ul>
+          <li><strong>A recorder.</strong> A proxy that is the only network route to Coder. It works out which Coder user each request belongs to, writes the event to a log, and only then passes it on. If it cannot identify the user or write the log, it refuses the request.</li>
+          <li><strong>A signed run record.</strong> Once the workspace has stopped, a separate step compares the log with Coder’s own list of builds, reads the finished commit from the disk, and signs a list of everyone involved with that exact code.</li>
+          <li><strong>A check.</strong> A GitHub App matches the pull request’s code to a record and ignores approvals from anyone in it. If the record is missing, incomplete, or altered, the check fails.</li>
+        </ul>
+        <p>Someone is “involved” if they started or scheduled the run, connected to the workspace at any point in its life, or could change its template. Bots never count as approvers, and an approval counts only for the exact commit that was reviewed.</p>
+      </section>
+
+      <section id="results">
+        <h2><span class="sec-num">03</span>Results</h2>
+        <h3>On GitHub</h3>
+        <p>We ran two real workspaces, both started by Alice. Bob worked in the first and Carol in the second. Git credited every agent, Bob, and Carol commit to Alice. The App opened a <a href="https://github.com/deepwatrcreatur/approval-check-demo/pulls?q=is%3Apr" target="_blank" rel="noopener">pull request for each</a>, and one GitHub account, registered as Bob’s, approved both.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Pull Request</th>
+                <th>GitHub’s Review Status</th>
+                <th>Our Check</th>
+                <th>Outcome</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1.</strong> Bob took part</td>
+                <td>Approved</td>
+                <td><span class="badge badge-no">Fail</span> “took part: connected”</td>
+                <td>GitHub refused our attempt to merge it, because the required check was failing</td>
+              </tr>
+              <tr>
+                <td><strong>2.</strong> Bob did not take part</td>
+                <td>Approved</td>
+                <td><span class="badge badge-yes">Pass</span></td>
+                <td>Merged</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>GitHub’s review status was the same for both. The difference came from the record of who had been in the workspace.</p>
+
+        <h3>In the Lab</h3>
+        <p>Before that, we ran the whole flow against a fake GitHub, with real Coder workspaces in virtual machines. All 30 checks came out as expected in two runs from a clean start:</p>
+        <ul>
+          <li><strong>Bob was recorded as Bob,</strong> both in the web terminal and over SSH, while Git said Alice.</li>
+          <li><strong>Bob’s approval was ignored, and Carol’s was accepted</strong> for the same code.</li>
+          <li><strong>Tampering failed closed.</strong> Removing Bob from the signed record, cutting him out of the log, deleting the record, or changing the code after approval all blocked the merge.</li>
+          <li><strong>Downtime failed closed.</strong> When the recorder stopped during a run, Coder became unreachable, and that run’s record was marked incomplete.</li>
+        </ul>
+      </section>
+
+      <section id="lessons">
+        <h2><span class="sec-num">04</span>What Building It Taught Us</h2>
+        <ul>
+          <li><strong>Open-source Coder could not tell us who connected.</strong> It records who started each build, but its <a href="https://coder.com/docs/admin/monitoring/connection-logs" target="_blank" rel="noopener">connection logs</a> need a Premium license. That is why the prototype has its own recorder.</li>
+          <li><strong>The record must cover the workspace’s whole life.</strong> The disk survives a restart. If Bob edits on Monday and Alice restarts on Tuesday, Tuesday’s code still contains Bob’s work.</li>
+          <li><strong>Do not ask the workspace what it contains.</strong> We first planned to start a copy and have it report its commit. But anyone with root inside could make it lie. The prototype reads the stopped disk from outside and runs nothing on it.</li>
+          <li><strong>Recording everything means refusing a lot.</strong> Coder offers several ways into a workspace. The prototype allows web terminals and SSH, and blocks Coder Desktop, web apps, and MCP. Its list of allowed requests was checked against one Coder version and must be rechecked at every upgrade.</li>
+          <li><strong>“Connected” is a blunt test.</strong> Bob is disqualified even if he only looked. That is safe, but it is another reason to give reviewers <a href="./testing-coder-against-the-contract.html#what-it-means">a fork instead of a shared session</a>.</li>
+          <li><strong>The policy is only as good as its setup.</strong> We first added the merge rule to the wrong repository, where it protected nothing we were testing. A real product should check its own installation.</li>
+        </ul>
+      </section>
+
+      <section id="limits">
+        <h2><span class="sec-num">05</span>Limits</h2>
+        <ul>
+          <li><strong>One person ran everything.</strong> The same person controlled the App, the signing key, the records, and the approving account. The GitHub test shows that the logic works, not that duties were separated.</li>
+          <li><strong>We have not proven that GitHub rejects a forged result.</strong> The merge rule accepts the check only from our App, but our attempt to post a fake one failed earlier, because the login we used lacked permission. Forgery was refused only by the fake GitHub, which we wrote.</li>
+          <li><strong>The check does not rerun by itself.</strong> We ran it by hand after the approvals. If an approval were withdrawn after a pass, the old pass would remain.</li>
+          <li><strong>It cannot see borrowed credentials or outside help.</strong> If Alice gives Bob her login, the record says Alice. If Bob sends Alice code to paste, it says nothing about Bob.</li>
+          <li><strong>It trusts its operator.</strong> Anyone who holds the signing key or can delete records can defeat it.</li>
+          <li><strong>Scheduled runs were only tested in isolation,</strong> not with a real scheduled start. Coder’s own AI agent was not tested at all, and a script stood in for the coding agent.</li>
+        </ul>
+
+        <div class="callout teal">
+          <span class="callout-label">Bottom Line</span>
+          <p><strong>The gap is real, and a small amount of code can close it in a controlled setup.</strong> The check itself was the easy part. The work lies in making sure nobody can reach the workspace unrecorded, and in keeping the record out of the hands of the people it describes. The second part is still ahead of us.</p>
+        </div>
+      </section>
+
+      <nav class="page-nav" aria-label="Page navigation">
+        <a href="./testing-coder-against-the-contract.html">
+          <span class="page-nav-dir">&larr; Previous: Field Note 08</span>
+          <span class="page-nav-title">Testing Coder Against the Contract</span>
+        </a>
+        <a class="next" href="../identity-and-social-graph.html#self-approval">
+          <span class="page-nav-dir">Related Deep Dive &rarr;</span>
+          <span class="page-nav-title">Agent-Laundered Self-Approval</span>
+        </a>
+      </nav>
+
+      <footer>
+        <span>The Workspace-Native Forge &middot; Field Notes</span>
+        <span><a href="../index.html">Overview</a> &middot; <a href="./index.html">Field Notes</a> &middot; <a href="https://github.com/deepwatrcreatur/next-gen-code-forge" target="_blank" rel="noopener">GitHub</a></span>
+      </footer>
+    </article>
+  </div>
+
+  <script src="../site.js"></script>
+</body>
+</html>
