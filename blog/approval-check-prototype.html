@@ -150,7 +150,7 @@
         <ul>
           <li><strong>One person ran everything.</strong> The same person controlled the App, the signing key, the records, and the approving account. The GitHub test shows that the logic works, not that duties were separated.</li>
           <li><strong>We have not proven that GitHub rejects a forged result.</strong> The merge rule accepts the check only from our App, but our attempt to post a fake one failed earlier, because the login we used lacked permission. Forgery was refused only by the fake GitHub, which we wrote.</li>
-          <li><strong>The check does not rerun by itself.</strong> We ran it by hand after the approvals. If an approval were withdrawn after a pass, the old pass would remain.</li>
+          <li><strong>An old pass can outlive its approval for a short time.</strong> We first ran the check by hand. Later the same day we added a watcher that looks for changes every 30 seconds. On GitHub, it posted an updated result 23 seconds after an approval was withdrawn. That result was “fail” both before and after; we have only seen a pass turn into a fail against the fake GitHub. If the watcher is down, an old pass stays until it returns.</li>
           <li><strong>It cannot see borrowed credentials or outside help.</strong> If Alice gives Bob her login, the record says Alice. If Bob sends Alice code to paste, it says nothing about Bob.</li>
           <li><strong>It trusts its operator.</strong> Anyone who holds the signing key or can delete records can defeat it.</li>
           <li><strong>Scheduled runs were only tested in isolation,</strong> not with a real scheduled start. Coder’s own AI agent was not tested at all, and a script stood in for the coding agent.</li>
