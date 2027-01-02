@@ -122,6 +122,7 @@
           </table>
         </div>
         <p>GitHub’s review status was the same for both. The difference came from the record of who had been in the workspace.</p>
+        <p><strong>We then tried to forge a pass.</strong> On <a href="https://github.com/deepwatrcreatur/approval-check-demo/pull/3" target="_blank" rel="noopener">a third pull request</a>, from another run Bob had joined, we used a personal token to post a passing status with the same name as our check. Even when the forgery was the only result on the commit, GitHub refused to merge, because the check “was not set by the expected GitHub app.” That protection comes from naming the App as the source in the merge rule.</p>
 
         <h3>In the Lab</h3>
         <p>Before that, we ran the whole flow against a fake GitHub, with real Coder workspaces in virtual machines. All 30 checks came out as expected in two runs from a clean start:</p>
@@ -149,7 +150,7 @@
         <h2><span class="sec-num">05</span>Limits</h2>
         <ul>
           <li><strong>One person ran everything.</strong> The same person controlled the App, the signing key, the records, and the approving account. The GitHub test shows that the logic works, not that duties were separated.</li>
-          <li><strong>We have not proven that GitHub rejects a forged result.</strong> The merge rule accepts the check only from our App, but our attempt to post a fake one failed earlier, because the login we used lacked permission. Forgery was refused only by the fake GitHub, which we wrote.</li>
+          <li><strong>The App’s key and the merge rule need protecting.</strong> Anyone with the key can post a real pass, and a repository admin can change the rule. Neither the check nor GitHub’s refusal of forged results helps against that.</li>
           <li><strong>An old pass can outlive its approval for a short time.</strong> We first ran the check by hand. Later the same day we added a watcher that looks for changes every 30 seconds. On GitHub, it posted an updated result 23 seconds after an approval was withdrawn. That result was “fail” both before and after; we have only seen a pass turn into a fail against the fake GitHub. If the watcher is down, an old pass stays until it returns.</li>
           <li><strong>It cannot see borrowed credentials or outside help.</strong> If Alice gives Bob her login, the record says Alice. If Bob sends Alice code to paste, it says nothing about Bob.</li>
           <li><strong>It trusts its operator.</strong> Anyone who holds the signing key or can delete records can defeat it.</li>
